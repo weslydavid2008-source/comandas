@@ -472,7 +472,7 @@ const tbl=n=>mesas[n]||(mesas[n]={n,lines:[],guests:0,opened:Date.now(),waiter:m
 const qty=l=>l.notes.length;
 const total=t=>t?t.lines.reduce((a,l)=>a+l.price*qty(l),0):0;
 const unsent=t=>t?t.lines.filter(l=>!l.sent):[];
-const count=t?t.lines.reduce((a,l)=>a+qty(l),0):0;
+const count=t=>t?t.lines.reduce((a,l)=>a+qty(l),0):0;
 const cats=()=>[...new Set(menu.map(m=>m.cat))];
 
 function renderHeader(){
