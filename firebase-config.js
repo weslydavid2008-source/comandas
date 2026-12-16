@@ -1,14 +1,14 @@
-// Pega aquí la configuración de TU proyecto de Firebase.
-// La encuentras en: Consola de Firebase → ícono de engranaje (arriba a la izquierda, junto a "Descripción general del proyecto")
-// → Configuración del proyecto → pestaña General → baja hasta "Tus apps" → app web → "Configuración del SDK" → opción "Config".
-export const firebaseConfig = {
-  apiKey: "PEGA_AQUI",
-  authDomain: "PEGA_AQUI.firebaseapp.com",
-  projectId: "PEGA_AQUI",
-  storageBucket: "PEGA_AQUI.appspot.com",
-  messagingSenderId: "PEGA_AQUI",
-  appId: "PEGA_AQUI"
+// Configuración de Firebase - proyecto comandas-aurys
+const firebaseConfig = {
+  apiKey: "AIzaSyDLb0KGRs0tg444ND7MjNDdiSEPlyuBLso",
+  authDomain: "comandas-aurys.firebaseapp.com",
+  projectId: "comandas-aurys",
+  storageBucket: "comandas-aurys.firebasestorage.app",
+  messagingSenderId: "528272127119",
+  appId: "1:528272127119:web:b61fc777c3324a7a526cfa"
 };
 
-// Nombre que aparece arriba en la app
-export const NOMBRE_RESTAURANTE = "Aury's Bistró";
+// Inicializar Firebase (compat, para que funcione con los archivos que ya tienes)
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
