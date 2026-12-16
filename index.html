@@ -347,4 +347,478 @@ const ROLES={mesero:'Mesero',caja:'Caja',admin:'Administrador',inactivo:'Inactiv
 const TABS={mesero:['vMesas'],caja:['vMesas'],admin:['vMesas','vResumen','vAvisos','vMenu','vUsuarios']};
 const TABNAME={vMesas:'Mesas',vResumen:'Cuentas',vAvisos:'Avisos',vMenu:'Menú',vUsuarios:'Personal'};
 const PAY=['Efectivo','Tarjeta','Nequi / transferencia'];
-const SAMPLE=[["Coctel de camarón", "Entradas", 35000, 1], ["Ceviche de camarón", "Entradas", 35000, 2], ["Ceviche
+const SAMPLE=[["Coctel de camarón", "Entradas", 35000, 1], ["Ceviche de camarón", "Entradas", 35000, 2], ["Ceviche de chicharrón ahumado", "Entradas", 35000, 3], ["Crocantes mixtos", "Entradas", 35000, 4], ["Pechuga de pollo grille", "A la parrilla", 30000, 5], ["Carne de cerdo grille", "A la parrilla", 28000, 6], ["Carne de res grille", "A la parrilla", 35000, 7], ["Costillas en BBQ de la casa", "A la parrilla", 35000, 8], ["Chuleta de cerdo ahumada", "A la parrilla", 35000, 9], ["Chicharrón ahumado", "A la parrilla", 28000, 10], ["Churrasco", "A la parrilla", 50000, 11], ["Punta de anca", "A la parrilla", 50000, 12], ["Sobrebarriga ahumada", "A la parrilla", 40000, 13], ["Pescado frito (desde)", "Pescados y mariscos", 25000, 14], ["Adición salsa de camarón", "Pescados y mariscos", 20000, 15], ["Adición salsa encocada", "Pescados y mariscos", 10000, 16], ["Adición al ajillo", "Pescados y mariscos", 8000, 17], ["Langostinos (ajillo, apanados o encocados)", "Pescados y mariscos", 55000, 18], ["Cazuela de mariscos", "Pescados y mariscos", 45000, 19], ["Salmón a la plancha", "Pescados y mariscos", 65000, 20], ["Filete de pescado", "Pescados y mariscos", 45000, 21], ["Arroz marinero", "De la casa", 39000, 22], ["Arroz con camarón", "De la casa", 39000, 23], ["Arroz con longaniza", "De la casa", 35000, 24], ["Milanesa gratinada con camarones", "De la casa", 45000, 25], ["Medallón de res con langostinos", "De la casa", 55000, 26], ["Alitas en salsa x6", "Fast food", 22000, 27], ["Alitas en salsa x12", "Fast food", 38000, 28], ["Burger Grill", "Fast food", 30000, 29], ["Burger Especial", "Fast food", 38000, 30], ["Burger Chicken", "Fast food", 30000, 31], ["Salchipapa personal", "Salchipapas", 23000, 32], ["Salchipapa mediana", "Salchipapas", 30000, 33], ["Salchipapa especial", "Salchipapas", 38000, 34], ["Salchipapa Especial Aury's", "Salchipapas", 43000, 35], ["Picada sencilla", "Picadas", 48000, 36], ["Picada especial", "Picadas", 60000, 37], ["Picada mega", "Picadas", 80000, 38], ["Picada Especial Aury's", "Picadas", 100000, 39], ["Picada pescado y mariscos $60K", "Picadas", 60000, 40], ["Picada pescado y mariscos $100K", "Picadas", 100000, 41], ["Picada pescado y mariscos $120K", "Picadas", 120000, 42], ["Limonada natural", "Bebidas", 9000, 43], ["Limonada cerezada", "Bebidas", 12000, 44], ["Limonada alemana", "Bebidas", 12000, 45], ["Jugo natural en agua", "Bebidas", 9000, 46], ["Jugo natural en leche", "Bebidas", 10000, 47], ["Cerveza nacional", "Bebidas", 5000, 48], ["Club Colombia", "Bebidas", 6000, 49], ["Cerveza importada", "Bebidas", 8000, 50], ["Gaseosa", "Bebidas", 5000, 51], ["Ginger Aloe", "Bebidas", 5000, 52], ["Soda", "Bebidas", 5000, 53], ["Michelada de soda", "Bebidas", 10000, 54], ["Michelada de ginger", "Bebidas", 10000, 55], ["Michelada cerveza nacional", "Bebidas", 10000, 56], ["Michelada cerveza importada", "Bebidas", 12000, 57], ["Agua en botella", "Bebidas", 3000, 58], ["Mojito Vacilao", "Coctelería de autor", 28000, 59], ["Bacaneao", "Coctelería de autor", 35000, 60], ["Seducción", "Coctelería de autor", 40000, 61], ["Submarino", "Coctelería de autor", 30000, 62], ["Diamante de la región", "Coctelería de autor", 30000, 63], ["Aletoso", "Coctelería de autor", 35000, 64]];
+
+document.title=NOMBRE_RESTAURANTE;$('#aTitle').textContent=NOMBRE_RESTAURANTE;$('#hTitle').textContent=NOMBRE_RESTAURANTE;
+
+let me={uid:'',name:'',email:'',role:''};
+let menu=[],mesas={},alertas=[],ventas=[],users=[],cfg={nTables:12};
+let cur=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true;
+let subs=[],adminSubs=[],unV=null,unMe=null;
+const isCaja=()=>me.role==='caja'||me.role==='admin';
+const isAdmin=()=>me.role==='admin';
+
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
+function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on')}
+function hideModal(){$('#modal').classList.remove('on')}
+const fail=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'No tienes permiso para hacer eso.':'No se pudo guardar. Revisa la conexión.',true)};
+
+/* =================== ACCESO =================== */
+const AUTHERR={'auth/email-already-in-use':'Ese correo ya tiene cuenta. Entra o recupera la contraseña.','auth/invalid-email':'El correo no es válido.','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'No hay cuenta con ese correo.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.','auth/network-request-failed':'Sin conexión a internet.','auth/unauthorized-domain':'Esta dirección no está autorizada en Firebase (Authentication → Configuración → Dominios autorizados).','auth/configuration-not-found':'Falta activar el registro por correo en Firebase (Authentication → Método de inicio de sesión).'};
+const aerr=e=>AUTHERR[e.code]||('Error: '+(e.code||e.message));
+function authScreen(which){
+  $('#auth').hidden=false;$('#app').hidden=true;
+  ['fLogin','fReg','fForgot','fVerify','fBlocked','fPass','fNoUser'].forEach(id=>$('#'+id).hidden=true);
+  $('#aLoading').hidden=which!=='loading';
+  const map={login:'fLogin',reg:'fReg',forgot:'fForgot',verify:'fVerify',blocked:'fBlocked',pass:'fPass',nouser:'fNoUser'};
+  if(map[which])$('#'+map[which]).hidden=false;
+  $('#aSub').textContent={login:'Entra con tu correo.',reg:'Cuenta del dueño (administrador).',pass:'Crea tu contraseña.',nouser:'Cuenta no registrada.',forgot:'Te mandamos un enlace para crear una contraseña nueva.',verify:'Confirma tu correo.',blocked:'Cuenta desactivada.',loading:''}[which]||'';
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)authScreen(g.dataset.go);if(e.target.closest('[data-out]'))signOut(auth)});
+
+$('#fLogin').onsubmit=async e=>{e.preventDefault();$('#lErr').textContent='';
+  try{await signInWithEmailAndPassword(auth,$('#lEmail').value.trim(),$('#lPass').value)}catch(x){$('#lErr').textContent=aerr(x)}};
+async function checkSetup(){
+  try{const s=await getDoc(doc(db,'config','bootstrap'));$('#setupLink').hidden=s.exists()}catch(e){$('#setupLink').hidden=true}
+}
+$('#fReg').onsubmit=async e=>{e.preventDefault();$('#rErr').textContent='';
+  const first=$('#rName').value.trim(),last=$('#rLast').value.trim(),email=$('#rEmail').value.trim();
+  if(email.toLowerCase()!==CORREO_DUENO.toLowerCase()){$('#rErr').textContent='Este correo no es el del dueño configurado para esta app.';return}
+  if($('#rPass').value!==$('#rPass2').value){$('#rErr').textContent='Las contraseñas no coinciden.';return}
+  try{
+    const c=await createUserWithEmailAndPassword(auth,email,$('#rPass').value);
+    await updateProfile(c.user,{displayName:first+' '+last});
+    await setDoc(doc(db,'users',c.user.uid),{name:first+' '+last,nombres:first,apellidos:last,cedula:'',email:c.user.email,role:'admin',createdAt:Date.now(),verified:false,mustChangePass:false});
+    await setDoc(doc(db,'config','bootstrap'),{by:c.user.uid,at:Date.now()});
+    await sendEmailVerification(c.user);
+    showVerify(c.user);
+  }catch(x){$('#rErr').textContent=x.code==='permission-denied'?'Ya existe la cuenta del dueño. Pídele que te registre.':aerr(x)}};
+$('#fPass').onsubmit=async e=>{e.preventDefault();$('#nErr').textContent='';
+  const a=$('#nPass').value,b=$('#nPass2').value;
+  if(a!==b){$('#nErr').textContent='Las contraseñas no coinciden.';return}
+  if(a===pendingCedula){$('#nErr').textContent='Usa una contraseña distinta a tu cédula.';return}
+  try{await updatePassword(auth.currentUser,a);await updateDoc(doc(db,'users',me.uid),{mustChangePass:false});e.target.reset();enterApp()}
+  catch(x){$('#nErr').textContent=x.code==='auth/requires-recent-login'?'Por seguridad, sal y vuelve a entrar con tu cédula, y cámbiala de una vez.':aerr(x)}};
+$('#fForgot').onsubmit=async e=>{e.preventDefault();$('#fErr').textContent='';
+  try{await sendPasswordResetEmail(auth,$('#fEmail').value.trim());$('#fErr').className='ok';$('#fErr').textContent='Listo. Revisa tu correo (y la carpeta de spam).'}catch(x){$('#fErr').className='err';$('#fErr').textContent=aerr(x)}};
+
+function showVerify(u){$('#vEmail').textContent=u.email;$('#vErr').textContent='';authScreen('verify')}
+$('#vDone').onclick=async()=>{const u=auth.currentUser;if(!u)return;await u.reload();
+  if(auth.currentUser.emailVerified){await auth.currentUser.getIdToken(true);startSession(auth.currentUser)}else $('#vErr').textContent='Todavía no aparece confirmado. Toca el enlace del correo y vuelve a intentar.'};
+$('#vResend').onclick=async()=>{try{await sendEmailVerification(auth.currentUser);$('#vErr').className='ok';$('#vErr').textContent='Correo reenviado.'}catch(x){$('#vErr').className='err';$('#vErr').textContent=aerr(x)}};
+
+onAuthStateChanged(auth,u=>{
+  stopAll();
+  if(!u){me={uid:'',name:'',email:'',role:''};authScreen('login');checkSetup();return}
+  if(!u.emailVerified){showVerify(u);return}
+  startSession(u);
+});
+
+async function startSession(u){
+  authScreen('loading');
+  me.uid=u.uid;me.email=u.email;
+  const ref=doc(db,'users',u.uid);
+  let d;
+  try{const s=await getDoc(ref);if(!s.exists()){authScreen('nouser');return}d=s.data()}catch(e){console.error(e);authScreen('nouser');return}
+  if(!d.verified){try{await updateDoc(ref,{verified:true})}catch(e){console.error(e)}}
+  pendingCedula=d.cedula||'';
+  if(d.mustChangePass&&CAMBIAR_CLAVE_AL_ENTRAR&&d.role!=='inactivo'){authScreen('pass');return}
+  enterApp();
+}
+let pendingCedula='';
+function enterApp(){
+  const ref=doc(db,'users',me.uid);
+  if(unMe)unMe();
+  unMe=onSnapshot(ref,s=>{
+    if(!s.exists()){stopData();authScreen('nouser');return}
+    const d=s.data(),prev=me.role;me.name=d.name;me.role=d.role;
+    if(me.role==='inactivo'||!ROLES[me.role]){stopData();me.role='';authScreen('blocked');return}
+    $('#auth').hidden=true;$('#app').hidden=false;
+    if(prev!==me.role){if(prev)toast('Tu rol ahora es: '+ROLES[me.role]);startData()}
+    renderHeader();renderAll();
+  },e=>{console.error(e);authScreen('login');$('#lErr').textContent='No se pudo cargar tu perfil.'});
+}
+function stopData(){subs.forEach(f=>f());subs=[];adminSubs.forEach(f=>f());adminSubs=[];if(unV){unV();unV=null}}
+function stopAll(){stopData();if(unMe){unMe();unMe=null}closeTable();hideModal()}
+
+function startData(){
+  stopData();firstAl=true;
+  subs.push(onSnapshot(collection(db,'menu'),s=>{menu=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ord??999)-(b.ord??999)||(a.cat+a.name).localeCompare(b.cat+b.name));renderAll()},fail));
+  subs.push(onSnapshot(collection(db,'mesas'),s=>{const m={};s.docs.forEach(d=>{const x=d.data();m[x.n]=x});mesas=m;renderAll()},fail));
+  subs.push(onSnapshot(doc(db,'config','main'),s=>{if(s.exists())cfg={...cfg,...s.data()};renderAll()},fail));
+  if(isAdmin()){
+    adminSubs.push(onSnapshot(query(collection(db,'alertas'),orderBy('at','desc'),limit(100)),s=>{
+      alertas=s.docs.map(d=>({id:d.id,...d.data()}));
+      if(!firstAl)s.docChanges().filter(c=>c.type==='added').forEach(c=>{const a=c.doc.data();toast(`Cancelación en mesa ${a.table}: ${money(a.amount)} (${a.by})`,true)});
+      firstAl=false;renderAll();
+    },fail));
+    adminSubs.push(onSnapshot(collection(db,'users'),s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));renderUsers()},fail));
+    subVentas();
+  }else{alertas=[];users=[];ventas=[]}
+}
+
+/* =================== ESCRITURAS =================== */
+const qs={};
+function write(key,fn){qs[key]=(qs[key]||Promise.resolve()).then(fn).catch(fail);return qs[key]}
+function saveMesa(n){
+  const t=mesas[n],ref=doc(db,'mesas','m'+n);
+  if(!t||!t.lines.length){delete mesas[n];return write('m'+n,()=>deleteDoc(ref))}
+  const copy=JSON.parse(JSON.stringify(t));return write('m'+n,()=>setDoc(ref,copy));
+}
+function logAlert(a){addDoc(collection(db,'alertas'),{...a,by:me.name,byUid:me.uid,role:ROLES[me.role],at:Date.now(),day:dayOf(Date.now()),seen:false}).catch(fail)}
+
+/* =================== MESAS =================== */
+const tbl=n=>mesas[n]||(mesas[n]={n,lines:[],guests:0,opened:Date.now(),waiter:me.name,comandas:0});
+const qty=l=>l.notes.length;
+const total=t=>t?t.lines.reduce((a,l)=>a+l.price*qty(l),0):0;
+const unsent=t=>t?t.lines.filter(l=>!l.sent):[];
+const count=t?t.lines.reduce((a,l)=>a+qty(l),0):0;
+const cats=()=>[...new Set(menu.map(m=>m.cat))];
+
+function renderHeader(){
+  $('#rolePill').textContent=ROLES[me.role]||'';$('#whoName').textContent=me.name;
+  const tabs=TABS[me.role]||['vMesas'];if(!tabs.includes(view))view='vMesas';
+  $('#nav').innerHTML=tabs.map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${TABNAME[v]}${v==='vAvisos'?'<span class="dot" id="alDot" hidden></span>':''}</button>`).join('');
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===view));
+  renderAlDot();
+}
+function showView(v){view=v;renderHeader();renderAll();scrollTo(0,0)}
+
+function renderTables(){
+  let h='';
+  for(let n=1;n<=cfg.nTables;n++){
+    const t=mesas[n],busy=t&&t.lines.length,wait=busy&&unsent(t).length;
+    h+=`<div class="tcell" data-cell="${n}">
+      <button class="t${wait?' wait':busy?' busy':''}" data-t="${n}" aria-label="Mesa ${n}">
+        <span class="n big">${n}</span>
+        <span><small>${busy?(wait?'Falta enviar comanda':'Ocupada'):'Libre'}</small>${wait?'<span class="tag">Sin enviar</span>':''}</span>
+      </button>
+      ${busy?`<button class="thist" data-hist="${n}" aria-label="Ver cuenta de mesa ${n}">
+        <b>${money(total(t))}</b>
+        <small>${count(t)} productos · ver cuenta</small>
+      </button>`:''}
+    </div>`;
+  }
+  Object.keys(mesas).filter(n=>+n>cfg.nTables).forEach(n=>{
+    const t=mesas[n];
+    h+=`<div class="tcell" data-cell="${n}">
+      <button class="t busy" data-t="${n}"><span class="n big">${n}</span><small>Fuera de config.</small></button>
+      <button class="thist" data-hist="${n}"><b>${money(total(t))}</b><small>${count(t)} productos · ver cuenta</small></button>
+    </div>`;
+  });
+  $('#tables').innerHTML=h;
+  $('#msg').innerHTML=!menu.length?`<div class="banner">${isAdmin()?'El menú está vacío. <button class="link" id="seed">Cargar el menú del restaurante</button> o agrega platos en la pestaña Menú.':'El menú todavía está vacío. Pídele al administrador que agregue los platos.'}</div>`:'';
+}
+
+function showTableHistory(n){
+  const t=mesas[n];
+  if(!t||!t.lines.length){toast('La mesa está libre');return}
+  const rows=t.lines.map(l=>`<div class="line" data-h="${esc(l.id)}">
+    <div class="lh">
+      <div>
+        <div class="nm">${esc(l.name)}<em class="${l.sent?'':'pend'}">${l.sent?'Enviado':'Sin enviar'}</em></div>
+        <div class="sub">${money(l.price)} c/u · ${l.notes.length} ×</div>
+      </div>
+      <div class="qty"><b>${l.notes.length}</b></div>
+    </div>
+    <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span><div class="nt">${nt?esc(nt):'<i class="sub">Sin nota</i>'}</div></div>`).join('')}</div>
+    <div class="sub" style="margin-top:6px;text-align:end"><b>${money(l.price*l.notes.length)}</b></div>
+  </div>`).join('');
+  modal(`<h3 class="big">Mesa ${n} · cuenta</h3>
+    <p class="muted" style="margin:0">${count(t)} productos · abierta ${hhmm(t.opened)}${t.waiter?' por '+esc(t.waiter):''}</p>
+    <div style="margin-top:10px;max-height:52dvh;overflow:auto">${rows}</div>
+    <div class="sum"><div class="g"><span>Total</span><span>${money(total(t))}</span></div></div>
+    <div class="row" style="margin-top:12px">
+      ${isCaja()?`<button class="btn green" id="hPay">Cobrar</button>`:''}
+      <button class="btn ghost" data-hide>Volver</button>
+    </div>`);
+  const b=document.getElementById('hPay');
+  if(b)b.onclick=()=>{hideModal();cur=+n;payTable()};
+}
+
+function openTable(n){cur=+n;ptab=mesas[cur]&&mesas[cur].lines.length?'ord':'add';if(!cat||!cats().includes(cat))cat=cats()[0];renderPanel();$('#sheet').classList.add('on')}
+function closeTable(){cur=null;$('#sheet').classList.remove('on');if(me.role)renderTables()}
+
+function renderPanel(){
+  if(cur==null)return;
+  if(document.activeElement&&document.activeElement.closest('#lines,#guests')){dirty=true;return}
+  dirty=false;
+  const t=mesas[cur],caja=isCaja();
+  $('#pTitle').textContent='Mesa '+cur;
+  $('#pMeta').textContent=t&&t.lines.length?`Abierta ${hhmm(t.opened)} por ${t.waiter}`:'Libre';
+  $('#guests').value=t&&t.guests?t.guests:'';
+  $('#ordCount').textContent=count(t)?'('+count(t)+')':'';
+  document.querySelectorAll('#ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===ptab));
+  $('#pAdd').hidden=ptab!=='add';$('#pOrd').hidden=ptab!=='ord';
+  $('#cats').innerHTML=cats().map(c=>`<button class="${c===cat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#menu').innerHTML=menu.length?menu.filter(m=>m.cat===cat).map(m=>`<button class="mi" data-m="${esc(m.id)}"><span>${esc(m.name)}</span><small>${money(m.price)}</small></button>`).join(''):'<p class="empty">El menú está vacío.</p>';
+  $('#lines').innerHTML=t&&t.lines.length?t.lines.map(l=>{
+    const editable=!l.sent||caja;
+    return `<div class="line" data-l="${esc(l.id)}"><div class="lh">
+      <div><div class="nm">${esc(l.name)}<em class="${l.sent?'':'pend'}">${l.sent?'Comanda enviada':'Sin enviar'}</em></div><div class="sub">${money(l.price)} c/u · ${money(l.price*qty(l))}</div></div>
+      <div class="qty">${!l.sent?`<button data-d aria-label="Quitar uno">−</button><b>${qty(l)}</b><button data-i aria-label="Agregar uno">+</button>`:`<b>×${qty(l)}</b>${caja?'<button class="cx" data-cx>Cancelar</button>':''}`}</div></div>
+      <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span>${editable?`<input data-u="${i}" value="${esc(nt)}" placeholder="Nota para este plato (sin cebolla, término medio…)">`:`<div class="nt">${nt?esc(nt):'<i class="sub">Sin nota</i>'}</div>`}</div>`).join('')}</div>
+    </div>`}).join(''):'<p class="empty">Esta mesa no tiene pedidos. Ve a «Agregar platos».</p>';
+  const u=unsent(t).reduce((a,l)=>a+qty(l),0),has=t&&t.lines.length;
+  $('#pf').innerHTML=`<div class="total big">${money(total(t))}<small>${u?u+' por enviar':count(t)?'todo enviado':'sin pedidos'}</small></div>
+    ${caja&&has?`<button class="btn ghost" id="bMove">Mover</button><button class="btn ghost" id="bCancelAll" style="color:var(--tom)">Cancelar todo</button>`:''}
+    <button class="btn red" id="bSend" ${u?'':'disabled'}>Enviar comanda</button>
+    ${caja&&has?'<button class="btn green" id="bPay">Cobrar</button>':''}`;
+}
+
+function addItem(id){
+  const m=menu.find(x=>x.id===id);if(!m)return;
+  const t=tbl(cur),l=t.lines.find(x=>!x.sent&&x.mid===id);
+  if(l)l.notes.push('');else t.lines.push({id:uid(),mid:id,name:m.name,price:m.price,notes:[''],sent:false,by:me.name});
+  saveMesa(cur);renderPanel();renderTables();toast('+1 '+m.name);
+}
+
+/* =================== COMANDA =================== */
+function itemsOf(lines){
+  const out=[];
+  lines.forEach(l=>{const plain=l.notes.filter(n=>!n.trim()).length;if(plain)out.push({q:plain,name:l.name,note:''});l.notes.filter(n=>n.trim()).forEach(n=>out.push({q:1,name:l.name,note:n.trim()}))});
+  return out;
+}
+const ticketHTML=k=>`<div class="tk"><h5>Mesa ${k.table}</h5><div class="meta"><span>Comanda #${k.no}</span><span>${hhmm(k.time)}</span><span>Mesero: ${esc(k.waiter)}</span>${k.guests?`<span>${k.guests} pers.</span>`:''}</div>
+  <ul>${k.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.name)}${i.note?`<i>→ ${esc(i.note)}</i>`:''}</li>`).join('')}</ul></div>`;
+const ticketText=k=>`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' · '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n');
+function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');window.print()}
+
+function sendComanda(){
+  const t=mesas[cur],u=unsent(t);if(!u.length)return;
+  t.comandas=(t.comandas||0)+1;
+  const k={no:t.comandas,table:cur,waiter:me.name,guests:t.guests,time:Date.now(),items:itemsOf(u)};
+  u.forEach(l=>l.sent=true);
+  saveMesa(cur);renderPanel();renderTables();
+  modal(ticketHTML(k)+`<div class="row"><button class="btn" id="prt">Imprimir</button><button class="btn ghost" id="cpy">Copiar</button></div><div class="row" style="margin-top:8px"><button class="btn ghost" data-hide>Listo</button></div>`);
+  $('#prt').onclick=()=>printTicket(k);
+  $('#cpy').onclick=()=>navigator.clipboard.writeText(ticketText(k)).then(()=>toast('Comanda copiada'),()=>toast('No se pudo copiar',true));
+}
+
+/* =================== CAJA =================== */
+function cancelLine(lid){
+  const t=mesas[cur],l=t.lines.find(x=>x.id===lid);if(!l)return;
+  modal(`<h3 class="big">Cancelar ${esc(l.name)}</h3><p class="muted" style="margin:0">Marca cuáles se cancelan. Los administradores reciben un aviso.</p>
+   ${l.notes.map((n,i)=>`<label class="chk"><input type="checkbox" data-k="${i}" checked>Plato ${i+1}${n?' — '+esc(n):''}</label>`).join('')}
+   <label class="f">Motivo<select id="why"><option>El cliente cambió de opinión</option><option>Error del mesero</option><option>Demora en cocina</option><option>Plato agotado</option><option>Otro</option></select></label>
+   <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn red" id="okC">Cancelar platos</button></div>`);
+  $('#okC').onclick=()=>{
+    const idx=[...document.querySelectorAll('[data-k]:checked')].map(x=>+x.dataset.k);if(!idx.length){hideModal();return}
+    const n=idx.length;l.notes=l.notes.filter((_,i)=>!idx.includes(i));
+    if(!l.notes.length)t.lines=t.lines.filter(x=>x!==l);
+    logAlert({table:cur,items:[{q:n,name:l.name,price:l.price}],amount:l.price*n,reason:$('#why').value,kind:'parcial'});
+    saveMesa(cur);renderPanel();renderTables();hideModal();toast('Cancelado y notificado');
+  };
+}
+function cancelAll(){
+  const t=mesas[cur];
+  modal(`<h3 class="big">Cancelar mesa ${cur}</h3><p style="margin:0">Se borra todo el pedido (${count(t)} productos, ${money(total(t))}). Los administradores reciben un aviso.</p>
+   <label class="f">Motivo<select id="why"><option>Los clientes se fueron</option><option>Error al tomar el pedido</option><option>Pedido duplicado</option><option>Otro</option></select></label>
+   <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn red" id="okA">Cancelar todo</button></div>`);
+  $('#okA').onclick=()=>{
+    logAlert({table:cur,items:t.lines.map(l=>({q:qty(l),name:l.name,price:l.price})),amount:total(t),reason:$('#why').value,kind:'total'});
+    t.lines=[];saveMesa(cur);hideModal();closeTable();toast('Mesa cancelada y notificada');
+  };
+}
+function moveOrder(){
+  const t=mesas[cur],opts=[];for(let n=1;n<=cfg.nTables;n++)if(n!==cur)opts.push(`<option value="${n}">Mesa ${n}${mesas[n]&&mesas[n].lines.length?' (ocupada: se juntan)':''}</option>`);
+  modal(`<h3 class="big">Mover pedidos</h3><p class="muted" style="margin:0">Elige qué pasa a la otra mesa.</p>
+   ${t.lines.map(l=>`<label class="chk"><input type="checkbox" data-mv="${esc(l.id)}" checked>${qty(l)}× ${esc(l.name)}</label>`).join('')}
+   <label class="f">A la mesa<select id="dest">${opts.join('')}</select></label>
+   <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn" id="okM">Mover</button></div>`);
+  $('#okM').onclick=()=>{
+    const ids=[...document.querySelectorAll('[data-mv]:checked')].map(x=>x.dataset.mv),d=+$('#dest').value;if(!ids.length||!d)return hideModal();
+    const moving=t.lines.filter(l=>ids.includes(l.id));t.lines=t.lines.filter(l=>!ids.includes(l.id));
+    const dt=tbl(d);if(!dt.lines.length){dt.waiter=t.waiter;dt.guests=t.guests;dt.opened=t.opened}dt.lines.push(...moving);
+    saveMesa(d);saveMesa(cur);hideModal();toast(`Movido a la mesa ${d}`);
+    if(!t.lines.length)closeTable();else{renderPanel();renderTables()}
+  };
+}
+function payTable(){
+  const t=mesas[cur],sub=total(t);
+  let tipMode=10,tipVal=0,discMode='pct',discIn=0,method=PAY[0];
+  const tip=()=>tipMode==='v'?tipVal:Math.round(sub*tipMode/100);
+  const disc=()=>Math.min(sub,discMode==='pct'?Math.round(sub*discIn/100):discIn);
+  const grand=()=>sub-disc()+tip();
+  modal(`<h3 class="big">Cobrar mesa ${cur}</h3>
+   ${unsent(t).length?'<div class="banner">Hay productos que no se han enviado a cocina.</div>':''}
+   <label class="f">¿El cliente deja propina?</label>
+   <div class="seg" id="tipSeg"><button data-tp="0">No</button><button data-tp="10" class="on">10%</button><button data-tp="v">Otro valor</button></div>
+   <input id="tipV" type="number" min="0" step="500" placeholder="Valor de la propina" hidden style="margin-top:6px">
+   <label class="f">¿Hay descuento?</label>
+   <div class="seg" id="discSeg"><button data-ds="pct" class="on">En %</button><button data-ds="val">En pesos</button></div>
+   <input id="discV" type="number" min="0" placeholder="0" style="margin-top:6px">
+   <input id="discWhy" placeholder="Motivo del descuento (opcional)" style="margin-top:6px">
+   <label class="f">Método de pago<select id="meth">${PAY.map(p=>`<option>${p}</option>`).join('')}</select></label>
+   <label class="f" id="cashL">Recibido en efectivo<input id="cash" type="number" min="0" step="1000" placeholder="0"></label>
+   <div class="sum" id="sum"></div>
+   <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn green" id="okP">Confirmar pago</button></div>`);
+  const draw=()=>{
+    const cash=+$('#cash').value||0;
+    $('#sum').innerHTML=`<div><span>Subtotal</span><span>${money(sub)}</span></div>${disc()?`<div><span>Descuento</span><span>−${money(disc())}</span></div>`:''}${tip()?`<div><span>Propina</span><span>+${money(tip())}</span></div>`:''}
+     <div class="g"><span>Total a pagar</span><span>${money(grand())}</span></div>${t.guests>1?`<div class="muted"><span>Entre ${t.guests} personas</span><span>${money(grand()/t.guests)} c/u</span></div>`:''}
+     ${method==='Efectivo'&&cash?`<div><span>Cambio</span><b>${cash>=grand()?money(cash-grand()):'Falta '+money(grand()-cash)}</b></div>`:''}`;
+    $('#cashL').hidden=method!=='Efectivo';
+  };
+  $('#tipSeg').onclick=e=>{const b=e.target.closest('[data-tp]');if(!b)return;tipMode=b.dataset.tp==='v'?'v':+b.dataset.tp;$('#tipSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#tipV').hidden=tipMode!=='v';draw()};
+  $('#discSeg').onclick=e=>{const b=e.target.closest('[data-ds]');if(!b)return;discMode=b.dataset.ds;$('#discSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+  $('#tipV').oninput=e=>{tipVal=+e.target.value||0;draw()};
+  $('#discV').oninput=e=>{discIn=Math.max(0,+e.target.value||0);if(discMode==='pct')discIn=Math.min(100,discIn);draw()};
+  $('#meth').onchange=e=>{method=e.target.value;draw()};
+  $('#cash').oninput=draw;
+  draw();
+  $('#okP').onclick=async()=>{
+    $('#okP').disabled=true;const now=Date.now();
+    const sale={table:cur,day:dayOf(now),at:now,opened:t.opened,waiter:t.waiter,cashier:me.name,cashierUid:me.uid,guests:t.guests||0,
+      items:t.lines.map(l=>({name:l.name,price:l.price,q:qty(l)})),subtotal:sub,tip:tip(),discount:disc(),discountReason:$('#discWhy').value.trim(),total:grand(),method};
+    try{await addDoc(collection(db,'ventas'),sale)}catch(e){fail(e);$('#okP').disabled=false;return}
+    t.lines=[];saveMesa(cur);hideModal();closeTable();toast(`Mesa ${sale.table} cobrada: ${money(sale.total)}`);
+  };
+}
+
+/* =================== ADMINISTRADOR =================== */
+function subVentas(){
+  if(!isAdmin())return;if(unV)unV();ventas=[];renderResumen();
+  unV=onSnapshot(query(collection(db,'ventas'),where('day','==',rDay)),s=>{ventas=s.docs.map(d=>({id:d.id,...d.data()}));renderResumen()},fail);
+}
+function renderResumen(){
+  if(view!=='vResumen')return;
+  $('#rDay').value=rDay;$('#rTitle').textContent=rDay===dayOf(Date.now())?'Cuentas de hoy':'Cuentas del '+rDay;
+  const v=ventas,sum=k=>v.reduce((a,x)=>a+(+x[k]||0),0),tot=sum('total');
+  const open=Object.values(mesas).reduce((a,t)=>a+total(t),0);
+  const cancel=alertas.filter(a=>a.day===rDay).reduce((a,x)=>a+(+x.amount||0),0);
+  $('#kpis').innerHTML=[['hero',money(tot),'Total cobrado'],['',v.length,'Cuentas cobradas'],['',money(v.length?tot/v.length:0),'Promedio por cuenta'],['',money(sum('tip')),'Propinas'],['',money(sum('discount')),'Descuentos'],['',money(cancel),'Cancelado'],...(rDay===dayOf(Date.now())?[['',money(open),'En mesas abiertas']]:[])]
+    .map(([c,b,s])=>`<div class="kpi ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+  const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1].v-a[1].v).slice(0,8),mx=Math.max(1,...e.map(x=>x[1].v));
+    return e.length?e.map(([k,x])=>`<div class="br"><span>${esc(k)}</span><div><i style="width:${x.v/mx*100}%"></i></div><b>${x.l}</b></div>`).join(''):'<p class="muted">Sin datos.</p>'};
+  const bp={};v.forEach(x=>{const m=x.method||'—';bp[m]=bp[m]||{v:0};bp[m].v+=+x.total||0});Object.values(bp).forEach(x=>x.l=money(x.v));
+  const bd={};v.forEach(x=>(x.items||[]).forEach(i=>{bd[i.name]=bd[i.name]||{v:0};bd[i.name].v+=+i.q||0}));Object.values(bd).forEach(x=>x.l=x.v);
+  $('#byPay').innerHTML=bars(bp);$('#byDish').innerHTML=bars(bd);
+  $('#vtab').innerHTML=v.length?[...v].sort((a,b)=>b.at-a.at).map(x=>`<tr><td>${hhmm(x.at)}</td><td>${esc(x.table)}</td><td>${esc(x.cashier)}</td><td>${esc(x.method)}</td><td class="r">${money(x.tip)}</td><td class="r">${x.discount?'−'+money(x.discount):''}</td><td class="r"><b>${money(x.total)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="muted">No hay cuentas cobradas este día.</td></tr>';
+}
+function renderAlDot(){const d=$('#alDot');if(!d)return;const n=alertas.filter(a=>!a.seen).length;d.hidden=!n;d.textContent=n}
+function renderAlerts(){
+  if(view!=='vAvisos')return;
+  $('#alerts').innerHTML=alertas.length?alertas.map(a=>`<div class="alert ${a.seen?'seen':''}"><b>Mesa ${esc(a.table)} · ${a.kind==='total'?'Cancelación de toda la mesa':'Cancelación de platos'} · ${money(a.amount)}</b>
+    <div>${(a.items||[]).map(i=>`${esc(i.q)}× ${esc(i.name)}`).join(', ')}</div>
+    <div class="muted">${esc(a.reason)} — ${esc(a.by)} (${esc(a.role)}), ${esc(a.day)} ${hhmm(a.at)}</div></div>`).join(''):'<p class="muted">No hay cancelaciones registradas.</p>';
+}
+function renderMenuEdit(){
+  if(view!=='vMenu')return;
+  if(document.activeElement&&document.activeElement.closest('#medit'))return;
+  $('#nTables').value=cfg.nTables;
+  $('#medit').innerHTML=menu.length?menu.map(m=>`<div class="mrow" data-row="${esc(m.id)}"><input data-f="name" value="${esc(m.name)}" aria-label="Nombre"><input data-f="cat" value="${esc(m.cat)}" aria-label="Categoría" list="catList"><input data-f="price" type="number" min="0" step="100" value="${+m.price||0}" aria-label="Precio"><button data-del aria-label="Eliminar ${esc(m.name)}">×</button></div>`).join(''):'<p class="muted">Aún no hay platos. Agrega el primero abajo.</p>';
+  $('#catList').innerHTML=cats().map(c=>`<option value="${esc(c)}">`).join('');
+}
+function renderUsers(){
+  if(view!=='vUsuarios')return;
+  const order={admin:0,caja:1,mesero:2,inactivo:3};
+  $('#utab').innerHTML=users.length?[...users].sort((a,b)=>(order[a.role]??9)-(order[b.role]??9)||String(a.name).localeCompare(b.name)).map(u=>`<tr>
+    <td><b>${esc(u.name)}</b>${u.id===me.uid?' <span class="muted">(tú)</span>':''}</td><td>${esc(u.cedula)}</td><td>${esc(u.email)}</td>
+    <td>${u.verified?'<span style="color:var(--leaf);font-weight:600">Correo confirmado</span>':'<span style="color:var(--tom);font-weight:600">Falta confirmar el correo</span>'}${u.verified&&u.mustChangePass?'<div class="muted">Aún no cambia su clave</div>':''}</td>
+    <td><select data-uid="${esc(u.id)}" ${u.id===me.uid?'disabled title="No puedes cambiar tu propio rol"':''}>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><button class="btn ghost" style="min-height:38px;padding:0 12px;font-size:14px" data-edit="${esc(u.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="6" class="muted">Todavía no hay empleados.</td></tr>';
+}
+function renderAll(){if(!me.role)return;renderTables();renderPanel();renderResumen();renderAlerts();renderMenuEdit();renderUsers();renderAlDot()}
+
+/* =================== EVENTOS =================== */
+$('#nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)showView(b.dataset.v)};
+$('#tables').onclick=e=>{
+  const b=e.target.closest('[data-t]');if(b){openTable(b.dataset.t);return}
+  const h=e.target.closest('[data-hist]');if(h)showTableHistory(+h.dataset.hist);
+};
+$('#msg').onclick=async e=>{if(e.target.id!=='seed')return;e.target.disabled=true;for(const[name,cat,price,ord]of SAMPLE)await addDoc(collection(db,'menu'),{name,cat,price,ord}).catch(fail);toast('Menú cargado')};
+$('#close').onclick=closeTable;
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')closeTable()};
+$('#ptabs').onclick=e=>{const b=e.target.closest('[data-p]');if(b){ptab=b.dataset.p;renderPanel()}};
+$('#cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderPanel()}};
+$('#menu').onclick=e=>{const b=e.target.closest('[data-m]');if(b)addItem(b.dataset.m)};
+$('#guests').onchange=e=>{const t=mesas[cur];if(t&&t.lines.length){t.guests=+e.target.value||0;saveMesa(cur)}};
+$('#lines').onclick=e=>{
+  const row=e.target.closest('[data-l]');if(!row)return;const t=mesas[cur],l=t.lines.find(x=>x.id===row.dataset.l);if(!l)return;
+  if(e.target.hasAttribute('data-i'))l.notes.push('');
+  else if(e.target.hasAttribute('data-d')){l.notes.pop();if(!l.notes.length)t.lines=t.lines.filter(x=>x!==l)}
+  else if(e.target.hasAttribute('data-cx'))return cancelLine(l.id);
+  else return;
+  saveMesa(cur);renderPanel();renderTables();
+};
+$('#lines').addEventListener('change',e=>{const i=e.target.dataset.u;if(i==null)return;const row=e.target.closest('[data-l]'),t=mesas[cur],l=t&&t.lines.find(x=>x.id===row.dataset.l);if(l){l.notes[+i]=e.target.value.trim();saveMesa(cur)}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)renderPanel()},0));
+$('#pf').onclick=e=>{const id=e.target.id;if(id==='bSend')sendComanda();if(id==='bPay')payTable();if(id==='bMove')moveOrder();if(id==='bCancelAll')cancelAll()};
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.hasAttribute('data-hide'))hideModal()});
+$('#rDay').onchange=e=>{rDay=e.target.value||dayOf(Date.now());subVentas()};
+$('#seenAll').onclick=async()=>{for(const a of alertas.filter(a=>!a.seen))await updateDoc(doc(db,'alertas',a.id),{seen:true}).catch(fail)};
+$('#nTables').onchange=e=>{const n=Math.max(1,Math.min(99,+e.target.value||1));write('cfg',()=>setDoc(doc(db,'config','main'),{...cfg,nTables:n}))};
+$('#medit').addEventListener('change',e=>{
+  const r=e.target.closest('[data-row]'),f=e.target.dataset.f;if(!r||!f)return;const m=menu.find(x=>x.id===r.dataset.row);if(!m)return;
+  const val=f==='price'?(+e.target.value||0):e.target.value.trim();if(!val&&f!=='price')return;
+  write('menu/'+m.id,()=>updateDoc(doc(db,'menu',m.id),{[f]:val}));
+});
+$('#medit').addEventListener('click',e=>{
+  if(!e.target.hasAttribute('data-del'))return;const m=menu.find(x=>x.id===e.target.closest('[data-row]').dataset.row);if(!m)return;
+  modal(`<h3 class="big">Eliminar plato</h3><p>¿Quitar «${esc(m.name)}» del menú? Las mesas que ya lo pidieron no cambian.</p><div class="row"><button class="btn ghost" data-hide>Cancelar</button><button class="btn red" id="okD">Eliminar</button></div>`);
+  $('#okD').onclick=()=>{write('menu/'+m.id,()=>deleteDoc(doc(db,'menu',m.id)));hideModal();toast('Plato eliminado')};
+});
+$('#addForm').onsubmit=e=>{
+  e.preventDefault();const it={name:$('#aName').value.trim(),cat:$('#aCat').value.trim(),price:+$('#aPrice').value||0};
+  if(!it.name||!it.cat)return;write('menu-add',()=>addDoc(collection(db,'menu'),it));e.target.reset();toast('Plato agregado');
+};
+$('#utab').addEventListener('change',e=>{
+  const id=e.target.dataset.uid;if(!id)return;const u=users.find(x=>x.id===id),r=e.target.value;
+  if(r==='admin'){modal(`<h3 class="big">¿Hacer administrador?</h3><p>${esc(u.name)} podrá ver todas las ventas, cambiar el menú y cambiar el rol de cualquier persona.</p><div class="row"><button class="btn ghost" data-hide id="noAd">Cancelar</button><button class="btn red" id="okAd">Sí, hacerlo administrador</button></div>`);
+    $('#okAd').onclick=()=>{updateDoc(doc(db,'users',id),{role:r}).then(()=>toast(u.name+' ahora es Administrador'),fail);hideModal()};
+    $('#noAd').onclick=()=>renderUsers();return}
+  updateDoc(doc(db,'users',id),{role:r}).then(()=>toast(`${u.name} ahora es ${ROLES[r]}`),fail);
+});
+const ced=v=>String(v||'').replace(/\D/g,'');
+$('#newUser').onclick=()=>{
+  modal(`<h3 class="big">Registrar empleado</h3>
+   <form id="nuForm">
+   <label class="f">Correo<input type="email" id="nuEmail" required autocomplete="off"></label>
+   <label class="f">Nombres<input id="nuFirst" required autocomplete="off"></label>
+   <label class="f">Apellidos<input id="nuLast" required autocomplete="off"></label>
+   <label class="f">Cédula (será su contraseña la primera vez)<input id="nuCed" inputmode="numeric" required autocomplete="off"></label>
+   <label class="f">Rol<select id="nuRole"><option value="mesero">Mesero</option><option value="caja">Caja</option><option value="admin">Administrador</option></select></label>
+   <p class="err" id="nuErr"></p>
+   <div class="row"><button type="button" class="btn ghost" data-hide>Cancelar</button><button class="btn red" id="nuOk">Registrar</button></div></form>`);
+  $('#nuForm').onsubmit=async e=>{
+    e.preventDefault();$('#nuErr').textContent='';
+    const email=$('#nuEmail').value.trim(),first=$('#nuFirst').value.trim(),last=$('#nuLast').value.trim(),cc=ced($('#nuCed').value),role=$('#nuRole').value;
+    if(cc.length<6){$('#nuErr').textContent='La cédula debe tener al menos 6 números (Firebase no acepta contraseñas más cortas).';return}
+    if(users.some(u=>u.cedula===cc)){$('#nuErr').textContent='Ya hay un empleado con esa cédula.';return}
+    $('#nuOk').disabled=true;$('#nuOk').textContent='Registrando…';
+    try{
+      const c=await createUserWithEmailAndPassword(authReg,email,cc);
+      await updateProfile(c.user,{displayName:first+' '+last});
+      await sendEmailVerification(c.user);
+      await setDoc(doc(db,'users',c.user.uid),{name:first+' '+last,nombres:first,apellidos:last,cedula:cc,email:c.user.email,role,createdAt:Date.now(),createdBy:me.uid,verified:false,mustChangePass:true});
+      await signOut(authReg);
+      hideModal();
+      modal(`<h3 class="big">Listo</h3><p>${esc(first)} ya está registrado como <b>${ROLES[role]}</b>. Le llegó un correo a <b>${esc(email)}</b> para confirmar que es suyo.</p><p>Cuando lo confirme, entra con ese correo y su cédula. La primera vez la app le pide crear una contraseña propia.</p><p class="muted">En esta lista verás «Correo confirmado» cuando entre por primera vez.</p><div class="row"><button class="btn" data-hide>Entendido</button></div>`);
+    }catch(x){
+      try{await signOut(authReg)}catch(_){}
+      $('#nuErr').textContent=x.code==='auth/email-already-in-use'?'Ese correo ya tiene cuenta. Si es un empleado antiguo, búscalo en la lista y cámbiale el rol.':x.code==='permission-denied'?'No tienes permiso para registrar empleados.':aerr(x);
+      $('#nuOk').disabled=false;$('#nuOk').textContent='Registrar';
+    }
+  };
+};
+$('#utab').addEventListener('click',e=>{
+  const id=e.target.dataset.edit;if(!id)return;const u=users.find(x=>x.id===id);if(!u)return;
+  modal(`<h3 class="big">Editar empleado</h3>
+   <form id="edForm">
+   <label class="f">Nombres<input id="edFirst" value="${esc(u.nombres||u.name)}" required></label>
+   <label class="f">Apellidos<input id="edLast" value="${esc(u.apellidos||'')}"></label>
+   <label class="f">Cédula<input id="edCed" inputmode="numeric" value="${esc(u.cedula||'')}"></label>
+   <p class="muted">Correo: ${esc(u.email)}. Cambiar la cédula aquí no cambia su contraseña.</p>
+   <p class="err" id="edErr"></p>
+   <div class="row"><button type="button" class="btn ghost" data-hide>Cancelar</button><button class="btn">Guardar</button></div>
+   <div class="row" style="margin-top:8px"><button type="button" class="btn ghost" id="edReset">Enviarle enlace para cambiar la contraseña</button></div></form>`);
+  $('#edForm').onsubmit=async e=>{e.preventDefault();
+    const f=$('#edFirst').value.trim(),l=$('#edLast').value.trim();
+    try{await updateDoc(doc(db,'users',id),{nombres:f,apellidos:l,name:(f+' '+l).trim(),cedula:ced($('#edCed').value)});hideModal();toast('Datos guardados')}catch(x){fail(x)}};
+  $('#edReset').onclick=async()=>{try{await sendPasswordResetEmail(auth,u.email);$('#edErr').className='ok';$('#edErr').textContent='Le llegó un correo para crear una contraseña nueva.'}catch(x){$('#edErr').className='err';$('#edErr').textContent=aerr(x)}};
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal').classList.contains('on'))hideModal();else if(cur!=null)closeTable()}});
+</script>
+</body>
+</html>
