@@ -340,7 +340,7 @@ document.title=NOMBRE_RESTAURANTE;$('#aTitle').textContent=NOMBRE_RESTAURANTE;$(
 
 let me={uid:'',name:'',email:'',role:''};
 let menu=[],mesas={},alertas=[],ventas=[],users=[],cfg={nTables:12};
-let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true,firstComandas=true;
+let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true;
 let subs=[],adminSubs=[],unV=null,unMe=null;
 const isCaja=()=>me.role==='caja'||me.role==='admin';
 const isAdmin=()=>me.role==='admin';
@@ -454,7 +454,8 @@ function stopData(){subs.forEach(f=>f());subs=[];adminSubs.forEach(f=>f());admin
 function stopAll(){stopData();if(unMe){unMe();unMe=null}closeTable();hideModal()}
 
 function startData(){
-  stopData();firstAl=true;firstComandas=true;
+  stopData();firstAl=true;
+  const startTime=Date.now();
   subs.push(onSnapshot(collection(db,'menu'),s=>{menu=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ord??999)-(b.ord??999)||(a.cat+a.name).localeCompare(b.cat+b.name));renderAll()},fail));
   subs.push(onSnapshot(collection(db,'mesas'),s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(!Array.isArray(x.lines))x.lines=[];m[x.n]=x});mesas=m;renderAll()},fail));
   subs.push(onSnapshot(doc(db,'config','main'),s=>{if(s.exists())cfg={...cfg,...s.data()};renderAll()},fail));
@@ -462,14 +463,14 @@ function startData(){
     subs.push(onSnapshot(
       query(collection(db,'comandas'), where('printed','==',false)),
       s=>{
-        if(firstComandas){
-          s.docs.forEach(d=>{ updateDoc(doc(db,'comandas',d.id),{printed:true}).catch(()=>{}); });
-          firstComandas=false;
-          return;
-        }
         s.docChanges().forEach(change=>{
           if(change.type==='added'){
             const c=change.doc.data();
+            const esVieja = c.time && c.time < startTime - 15000;
+            if(esVieja){
+              updateDoc(doc(db,'comandas',change.doc.id),{printed:true}).catch(()=>{});
+              return;
+            }
             enqueuePrint(change.doc.id,{no:c.no,table:c.table,waiter:c.waiter||'Usuario',guests:c.guests,time:c.time,items:c.items});
           }
         });
@@ -604,12 +605,18 @@ function renderHistModal(){
   }).join('');
   modal(`<h3 class="big">Mesa ${n} - cuenta</h3>
     <p class="muted" style="margin:0">${count(t)} productos - abierta ${hhmm(t.opened)} por ${esc(t.waiter||'Usuario')}</p>
-    <div style="margin-top:10px;max-height:52dvh;overflow:auto">${rows}</div>
+    <div style="margin-top:10px;max-height:46dvh;overflow:auto">${rows}</div>
     <div class="sum"><div class="g"><span>Total</span><span>${money(total(t))}</span></div></div>
     <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="hPrint">Imprimir</button>
       ${isCaja()?`<button class="btn green" id="hPay">Cobrar</button>`:''}
       <button class="btn ghost" data-hide>Volver</button>
     </div>`);
+  const bp=document.getElementById('hPrint');
+  if(bp)bp.onclick=()=>{
+    const k={no:t.comandas||1,table:n,waiter:t.waiter||'Usuario',guests:t.guests||0,time:Date.now(),items:t.lines.map(l=>({q:qty(l),name:l.name,note:l.notes.filter(x=>x.trim()).join(', ')}))};
+    printTicket(k);
+  };
   const b=document.getElementById('hPay');
   if(b)b.onclick=()=>{const nn=histN;hideModal();cur=+nn;payTable()};
 }
@@ -688,10 +695,15 @@ async function sendComanda(){
       items:k.items,
       printed:false
     });
-    toast('Comanda enviada');
   }catch(e){
     showError('Error al crear comanda para impresora',e);
+    return;
   }
+  modal(ticketHTML(k)+`
+    <div class="row"><button class="btn red" id="prt">Imprimir</button><button class="btn ghost" id="cpy">Copiar</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" data-hide>Listo</button></div>`);
+  $('#prt').onclick=()=>printTicket(k);
+  $('#cpy').onclick=()=>navigator.clipboard.writeText(ticketText(k)).then(()=>toast('Comanda copiada'),()=>toast('No se pudo copiar',true));
 }
 
 /* =================== CAJA =================== */
