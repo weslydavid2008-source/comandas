@@ -313,7 +313,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendEmailVerification, sendPasswordResetEmail, updateProfile, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, collection, setDoc, updateDoc, deleteDoc, addDoc, getDoc, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, doc, collection, setDoc, updateDoc, deleteDoc, addDoc, getDoc, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, NOMBRE_RESTAURANTE } from "./firebase-config.js";
 
 const fb = initializeApp(firebaseConfig);
@@ -322,7 +322,7 @@ const authReg = getAuth(fbReg); authReg.languageCode = "es";
 const CAMBIAR_CLAVE_AL_ENTRAR = true;
 const CORREO_DUENO = "weslydavid2008@gmail.com";
 const auth = getAuth(fb); auth.languageCode = "es";
-const db = getFirestore(fb);
+const db = initializeFirestore(fb, { ignoreUndefinedProperties: true });
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -342,11 +342,10 @@ let me={uid:'',name:'',email:'',role:''};
 let menu=[],mesas={},alertas=[],ventas=[],users=[],cfg={nTables:12};
 let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true,firstComandas=true;
 let subs=[],adminSubs=[],unV=null,unMe=null;
-let unWait=null, waitTimer=null;
 const isCaja=()=>me.role==='caja'||me.role==='admin';
 const isAdmin=()=>me.role==='admin';
+const myName=()=>me.name||me.email||'Usuario';
 
-// Normaliza a ASCII para impresoras que interpretan mal UTF-8/GBK
 const ascii=s=>String(s??'')
   .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/×/g,'x').replace(/→/g,'->')
@@ -355,20 +354,24 @@ const ascii=s=>String(s??'')
   .replace(/[−]/g,'-').replace(/·/g,'-')
   .replace(/[^\x20-\x7E\n\r\t]/g,'');
 
-// Auto-impresión: activada por defecto en PC, desactivada en móviles
 const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 let autoPrint = localStorage.getItem('autoprint');
 autoPrint = autoPrint===null ? !isMobile : autoPrint==='1';
 let printQueue=[], printing=false;
 
-function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)}
 function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on')}
-function cancelWait(){
-  if(unWait){unWait();unWait=null}
-  if(waitTimer){clearTimeout(waitTimer);waitTimer=null}
+function hideModal(){$('#modal').classList.remove('on');histN=null}
+function showError(title,e){
+  console.error(title,e);
+  const code=(e&&e.code)||'';
+  const msg=(e&&e.message)||String(e);
+  modal(`<h3 class="big" style="color:var(--tom)">${esc(title)}</h3>
+    <p style="margin:8px 0;word-break:break-word"><b>Codigo:</b> ${esc(code||'N/A')}</p>
+    <p style="margin:8px 0;word-break:break-word"><b>Detalle:</b> ${esc(msg)}</p>
+    <div class="row"><button class="btn" data-hide>Entendido</button></div>`);
 }
-function hideModal(){$('#modal').classList.remove('on');histN=null;cancelWait()}
-const fail=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'No tienes permiso para hacer eso.':'No se pudo guardar. Revisa la conexión.',true)};
+const fail=e=>showError('Error de Firestore',e);
 
 /* =================== ACCESO =================== */
 const AUTHERR={'auth/email-already-in-use':'Ese correo ya tiene cuenta. Entra o recupera la contraseña.','auth/invalid-email':'El correo no es válido.','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'No hay cuenta con ese correo.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.','auth/network-request-failed':'Sin conexión a internet.','auth/unauthorized-domain':'Esta dirección no está autorizada en Firebase (Authentication → Configuración → Dominios autorizados).','auth/configuration-not-found':'Falta activar el registro por correo en Firebase (Authentication → Método de inicio de sesión).'};
@@ -438,7 +441,9 @@ function enterApp(){
   if(unMe)unMe();
   unMe=onSnapshot(ref,s=>{
     if(!s.exists()){stopData();authScreen('nouser');return}
-    const d=s.data(),prev=me.role;me.name=d.name;me.role=d.role;
+    const d=s.data(),prev=me.role;
+    me.name=d.name||d.nombres||d.email||'Usuario';
+    me.role=d.role;
     if(me.role==='inactivo'||!ROLES[me.role]){stopData();me.role='';authScreen('blocked');return}
     $('#auth').hidden=true;$('#app').hidden=false;
     if(prev!==me.role){if(prev)toast('Tu rol ahora es: '+ROLES[me.role]);startData()}
@@ -457,18 +462,19 @@ function startData(){
     subs.push(onSnapshot(
       query(collection(db,'comandas'), where('printed','==',false)),
       s=>{
-              if(firstComandas){
-        firstComandas=false;
-        return;
-      }
+        if(firstComandas){
+          s.docs.forEach(d=>{ updateDoc(doc(db,'comandas',d.id),{printed:true}).catch(()=>{}); });
+          firstComandas=false;
+          return;
+        }
         s.docChanges().forEach(change=>{
           if(change.type==='added'){
             const c=change.doc.data();
-            enqueuePrint(change.doc.id,{no:c.no,table:c.table,waiter:c.waiter,guests:c.guests,time:c.time,items:c.items});
+            enqueuePrint(change.doc.id,{no:c.no,table:c.table,waiter:c.waiter||'Usuario',guests:c.guests,time:c.time,items:c.items});
           }
         });
       },
-      e=>console.warn('comandas listener',e)
+      e=>showError('Error escuchando comandas para imprimir',e)
     ));
   }
   if(isAdmin()){
@@ -482,7 +488,7 @@ function startData(){
   }else{alertas=[];users=[];ventas=[]}
 }
 
-/* =================== COLA DE IMPRESIÓN AUTOMÁTICA =================== */
+/* =================== COLA DE IMPRESIÓN =================== */
 function enqueuePrint(docId,k){
   if(!autoPrint)return;
   if(printQueue.some(x=>x.docId===docId))return;
@@ -496,11 +502,10 @@ async function runPrintQueue(){
   try{
     $('#printArea').innerHTML=ticketHTML(it.k).replace('class="tk"','');
     window.print();
-  }catch(e){console.error('Error imprimiendo',e)}
-    try{
+  }catch(e){showError('Error al mandar a impresora en este PC',e)}
+  try{
     await updateDoc(doc(db,'comandas',it.docId),{printed:true,printedAt:Date.now()});
-    toast('Impresión correcta (Mesa '+it.k.table+')');
-  }catch(e){console.error('Error marcando impresa',e)}
+  }catch(e){showError('Error marcando comanda como impresa',e)}
   printing=false;
   if(printQueue.length)setTimeout(runPrintQueue,1500);
 }
@@ -511,14 +516,16 @@ function write(key,fn){qs[key]=(qs[key]||Promise.resolve()).then(fn).catch(fail)
 function saveMesa(n){
   const t=mesas[n];if(!t)return Promise.resolve();
   if(!Array.isArray(t.lines))t.lines=[];
+  if(!t.waiter)t.waiter=myName();
+  t.lines.forEach(l=>{if(!l.by)l.by=myName();});
   const ref=doc(db,'mesas','m'+n);
   const copy=JSON.parse(JSON.stringify(t));
   return write('m'+n,()=>setDoc(ref,copy));
 }
-function logAlert(a){addDoc(collection(db,'alertas'),{...a,by:me.name,byUid:me.uid,role:ROLES[me.role],at:Date.now(),day:dayOf(Date.now()),seen:false}).catch(fail)}
+function logAlert(a){addDoc(collection(db,'alertas'),{...a,by:myName(),byUid:me.uid,role:ROLES[me.role],at:Date.now(),day:dayOf(Date.now()),seen:false}).catch(fail)}
 
 /* =================== MESAS =================== */
-const tbl=n=>{if(!mesas[n])mesas[n]={n,lines:[],guests:0,opened:Date.now(),waiter:me.name,comandas:0};if(!Array.isArray(mesas[n].lines))mesas[n].lines=[];return mesas[n]};
+const tbl=n=>{if(!mesas[n])mesas[n]={n,lines:[],guests:0,opened:Date.now(),waiter:myName(),comandas:0};if(!Array.isArray(mesas[n].lines))mesas[n].lines=[];if(!mesas[n].waiter)mesas[n].waiter=myName();return mesas[n]};
 const qty=l=>l.notes.length;
 const total=t=>t?t.lines.reduce((a,l)=>a+l.price*qty(l),0):0;
 const unsent=t=>t?t.lines.filter(l=>!l.sent):[];
@@ -526,7 +533,8 @@ const count=t=>t?t.lines.reduce((a,l)=>a+qty(l),0):0;
 const cats=()=>[...new Set(menu.map(m=>m.cat))];
 
 function renderHeader(){
-  $('#rolePill').textContent=ROLES[me.role]||'';$('#whoName').textContent=me.name;
+  $('#rolePill').textContent=ROLES[me.role]||'';
+  $('#whoName').textContent=myName();
   const apBtn=$('#apBtn');
   if(apBtn){
     if(isCaja()){
@@ -595,7 +603,7 @@ function renderHistModal(){
     </div>`;
   }).join('');
   modal(`<h3 class="big">Mesa ${n} - cuenta</h3>
-    <p class="muted" style="margin:0">${count(t)} productos - abierta ${hhmm(t.opened)}${t.waiter?' por '+esc(t.waiter):''}</p>
+    <p class="muted" style="margin:0">${count(t)} productos - abierta ${hhmm(t.opened)} por ${esc(t.waiter||'Usuario')}</p>
     <div style="margin-top:10px;max-height:52dvh;overflow:auto">${rows}</div>
     <div class="sum"><div class="g"><span>Total</span><span>${money(total(t))}</span></div></div>
     <div class="row" style="margin-top:12px">
@@ -627,7 +635,7 @@ function renderPanel(){
   const newLines=t&&t.lines?t.lines.filter(l=>!l.sent):[];
   const newCount=newLines.reduce((a,l)=>a+qty(l),0);
   $('#pTitle').textContent='Mesa '+cur;
-  $('#pMeta').textContent=t&&t.lines.length?`Abierta ${hhmm(t.opened)} por ${t.waiter}`:'Libre';
+  $('#pMeta').textContent=t&&t.lines.length?`Abierta ${hhmm(t.opened)} por ${t.waiter||'Usuario'}`:'Libre';
   $('#guests').value=t&&t.guests?t.guests:'';
   $('#ordCount').textContent=newCount?'('+newCount+')':'';
   document.querySelectorAll('#ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===ptab));
@@ -649,7 +657,7 @@ function renderPanel(){
 function addItem(id){
   const m=menu.find(x=>x.id===id);if(!m)return;
   const t=tbl(cur),l=t.lines.find(x=>!x.sent&&x.mid===id);
-  if(l)l.notes.push('');else t.lines.push({id:uid(),mid:id,name:m.name,price:m.price,notes:[''],sent:false,by:me.name});
+  if(l)l.notes.push('');else t.lines.push({id:uid(),mid:id,name:m.name,price:m.price,notes:[''],sent:false,by:myName()});
   saveMesa(cur);renderPanel();renderTables();toast('+1 '+m.name);
 }
 
@@ -659,58 +667,33 @@ function itemsOf(lines){
   lines.forEach(l=>{const plain=l.notes.filter(n=>!n.trim()).length;if(plain)out.push({q:plain,name:l.name,note:''});l.notes.filter(n=>n.trim()).forEach(n=>out.push({q:1,name:l.name,note:n.trim()}))});
   return out;
 }
-const ticketHTML=k=>`<div class="tk"><h5>Mesa ${ascii(k.table)}</h5><div class="meta"><span>Comanda #${ascii(k.no)}</span><span>${ascii(hhmm(k.time))}</span><span>Mesero: ${esc(ascii(k.waiter))}</span>${k.guests?`<span>${ascii(k.guests)} pers.</span>`:''}</div>
+const ticketHTML=k=>`<div class="tk"><h5>Mesa ${ascii(k.table)}</h5><div class="meta"><span>Comanda #${ascii(k.no)}</span><span>${ascii(hhmm(k.time))}</span><span>Mesero: ${esc(ascii(k.waiter||'Usuario'))}</span>${k.guests?`<span>${ascii(k.guests)} pers.</span>`:''}</div>
   <ul>${k.items.map(i=>`<li><b>${ascii(i.q)}x</b> ${esc(ascii(i.name))}${i.note?`<i>-> ${esc(ascii(i.note))}</i>`:''}</li>`).join('')}</ul></div>`;
 const ticketText=k=>ascii(`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' - '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n'));
 function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');window.print()}
 
 async function sendComanda(){
   const t=mesas[cur],u=unsent(t);if(!u.length)return;
-  const nextNo=(t.comandas||0)+1;
-  const k={no:nextNo,table:cur,waiter:me.name,guests:t.guests,time:Date.now(),items:itemsOf(u)};
-  const cRef=doc(collection(db,'comandas'));
+  t.comandas=(t.comandas||0)+1;
+  const k={no:t.comandas,table:cur,waiter:myName(),guests:t.guests||0,time:Date.now(),items:itemsOf(u)};
+  u.forEach(l=>l.sent=true);
+  saveMesa(cur);renderPanel();renderTables();
   try{
-    await setDoc(cRef,{
+    await addDoc(collection(db,'comandas'),{
       table:k.table,
       no:k.no,
       waiter:k.waiter,
-      guests:k.guests||0,
+      guests:k.guests,
       time:k.time,
       items:k.items,
       printed:false
     });
+    toast('Comanda enviada');
   }catch(e){
-    fail(e);
-    toast('No se pudo enviar a impresora. Revisa reglas de comandas.',true);
-    return;
+    showError('Error al crear comanda para impresora',e);
   }
-  t.comandas=nextNo;
-  u.forEach(l=>l.sent=true);
-  saveMesa(cur);renderPanel();renderTables();
-  waitForPrint(cRef,k);
 }
-function waitForPrint(cRef,k){
-  cancelWait();
-  modal(`<h3 class="big">Mesa ${k.table} - comanda #${k.no}</h3>
-    <p id="pwMsg" class="muted" style="margin:0">Esperando confirmación de impresión...</p>
-    <div class="row" style="margin-top:12px"><button class="btn ghost" data-hide id="pwClose">Cerrar</button></div>`);
-  unWait=onSnapshot(cRef, snap=>{
-    const msg=$('#pwMsg'); if(!msg) return;
-    if(!snap.exists()) return;
-    const d=snap.data();
-    if(d.printed===true){
-      msg.innerHTML='<span style="color:var(--leaf);font-weight:700">Impresión correcta</span>';
-      if(waitTimer){clearTimeout(waitTimer);waitTimer=null}
-      const b=$('#pwClose'); if(b) b.textContent='Listo';
-    }
-  }, e=>console.warn(e));
-  waitTimer=setTimeout(()=>{
-    const msg=$('#pwMsg'); if(!msg) return;
-    if(!msg.textContent.includes('Impresión correcta')){
-      msg.innerHTML='<span style="color:var(--tom);font-weight:600">No se confirmó la impresión todavía. Verifica que la caja/PC esté encendida y con Auto-impresión activa.</span>';
-    }
-  },12000);
-}
+
 /* =================== CAJA =================== */
 function cancelLine(lid){
   const t=mesas[cur],l=t&&t.lines.find(x=>x.id===lid);if(!l)return;
@@ -786,7 +769,7 @@ function payTable(){
   draw();
   $('#okP').onclick=async()=>{
     $('#okP').disabled=true;const now=Date.now();
-    const sale={table:cur,day:dayOf(now),at:now,opened:t.opened,waiter:t.waiter,cashier:me.name,cashierUid:me.uid,guests:t.guests||0,
+    const sale={table:cur,day:dayOf(now),at:now,opened:t.opened,waiter:t.waiter||myName(),cashier:myName(),cashierUid:me.uid,guests:t.guests||0,
       items:t.lines.map(l=>({name:l.name,price:l.price,q:qty(l)})),subtotal:sub,tip:tip(),discount:disc(),discountReason:$('#discWhy').value.trim(),total:grand(),method};
     try{await addDoc(collection(db,'ventas'),sale)}catch(e){fail(e);$('#okP').disabled=false;return}
     t.lines=[];saveMesa(cur);hideModal();closeTable();toast(`Mesa ${sale.table} cobrada: ${money(sale.total)}`);
@@ -818,7 +801,7 @@ function renderAlerts(){
   if(view!=='vAvisos')return;
   $('#alerts').innerHTML=alertas.length?alertas.map(a=>`<div class="alert ${a.seen?'seen':''}"><b>Mesa ${esc(a.table)} - ${a.kind==='total'?'Cancelación de toda la mesa':'Cancelación de platos'} - ${money(a.amount)}</b>
     <div>${(a.items||[]).map(i=>`${esc(i.q)}x ${esc(i.name)}`).join(', ')}</div>
-    <div class="muted">${esc(a.reason)} - ${esc(a.by)} (${esc(a.role)}), ${esc(a.day)} ${hhmm(a.at)}</div></div>`).join(''):'<p class="muted">No hay cancelaciones registradas.</p>';
+    <div class="muted">${esc(a.reason)} - ${esc(a.by||'Usuario')} (${esc(a.role)}), ${esc(a.day)} ${hhmm(a.at)}</div></div>`).join(''):'<p class="muted">No hay cancelaciones registradas.</p>';
 }
 function renderMenuEdit(){
   if(view!=='vMenu')return;
@@ -830,8 +813,8 @@ function renderMenuEdit(){
 function renderUsers(){
   if(view!=='vUsuarios')return;
   const order={admin:0,caja:1,mesero:2,inactivo:3};
-  $('#utab').innerHTML=users.length?[...users].sort((a,b)=>(order[a.role]??9)-(order[b.role]??9)||String(a.name).localeCompare(b.name)).map(u=>`<tr>
-    <td><b>${esc(u.name)}</b>${u.id===me.uid?' <span class="muted">(tú)</span>':''}</td><td>${esc(u.cedula)}</td><td>${esc(u.email)}</td>
+  $('#utab').innerHTML=users.length?[...users].sort((a,b)=>(order[a.role]??9)-(order[b.role]??9)||String(a.name||'').localeCompare(b.name||'')).map(u=>`<tr>
+    <td><b>${esc(u.name||u.email||'Sin nombre')}</b>${u.id===me.uid?' <span class="muted">(tú)</span>':''}</td><td>${esc(u.cedula)}</td><td>${esc(u.email)}</td>
     <td>${u.verified?'<span style="color:var(--leaf);font-weight:600">Correo confirmado</span>':'<span style="color:var(--tom);font-weight:600">Falta confirmar el correo</span>'}${u.verified&&u.mustChangePass?'<div class="muted">Aún no cambia su clave</div>':''}</td>
     <td><select data-uid="${esc(u.id)}" ${u.id===me.uid?'disabled title="No puedes cambiar tu propio rol"':''}>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select></td>
     <td><button class="btn ghost" style="min-height:38px;padding:0 12px;font-size:14px" data-edit="${esc(u.id)}">Editar</button></td></tr>`).join(''):'<tr><td colspan="6" class="muted">Todavía no hay empleados.</td></tr>';
@@ -895,10 +878,10 @@ $('#addForm').onsubmit=e=>{
 };
 $('#utab').addEventListener('change',e=>{
   const id=e.target.dataset.uid;if(!id)return;const u=users.find(x=>x.id===id),r=e.target.value;
-  if(r==='admin'){modal(`<h3 class="big">¿Hacer administrador?</h3><p>${esc(u.name)} podrá ver todas las ventas, cambiar el menú y cambiar el rol de cualquier persona.</p><div class="row"><button class="btn ghost" data-hide id="noAd">Cancelar</button><button class="btn red" id="okAd">Sí, hacerlo administrador</button></div>`);
-    $('#okAd').onclick=()=>{updateDoc(doc(db,'users',id),{role:r}).then(()=>toast(u.name+' ahora es Administrador'),fail);hideModal()};
+  if(r==='admin'){modal(`<h3 class="big">¿Hacer administrador?</h3><p>${esc(u.name||u.email)} podrá ver todas las ventas, cambiar el menú y cambiar el rol de cualquier persona.</p><div class="row"><button class="btn ghost" data-hide id="noAd">Cancelar</button><button class="btn red" id="okAd">Sí, hacerlo administrador</button></div>`);
+    $('#okAd').onclick=()=>{updateDoc(doc(db,'users',id),{role:r}).then(()=>toast((u.name||u.email)+' ahora es Administrador'),fail);hideModal()};
     $('#noAd').onclick=()=>renderUsers();return}
-  updateDoc(doc(db,'users',id),{role:r}).then(()=>toast(`${u.name} ahora es ${ROLES[r]}`),fail);
+  updateDoc(doc(db,'users',id),{role:r}).then(()=>toast(`${u.name||u.email} ahora es ${ROLES[r]}`),fail);
 });
 const ced=v=>String(v||'').replace(/\D/g,'');
 $('#newUser').onclick=()=>{
@@ -936,7 +919,7 @@ $('#utab').addEventListener('click',e=>{
   const id=e.target.dataset.edit;if(!id)return;const u=users.find(x=>x.id===id);if(!u)return;
   modal(`<h3 class="big">Editar empleado</h3>
    <form id="edForm">
-   <label class="f">Nombres<input id="edFirst" value="${esc(u.nombres||u.name)}" required></label>
+   <label class="f">Nombres<input id="edFirst" value="${esc(u.nombres||u.name||'')}" required></label>
    <label class="f">Apellidos<input id="edLast" value="${esc(u.apellidos||'')}"></label>
    <label class="f">Cédula<input id="edCed" inputmode="numeric" value="${esc(u.cedula||'')}"></label>
    <p class="muted">Correo: ${esc(u.email)}. Cambiar la cédula aquí no cambia su contraseña.</p>
