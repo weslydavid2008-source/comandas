@@ -340,10 +340,19 @@ document.title=NOMBRE_RESTAURANTE;$('#aTitle').textContent=NOMBRE_RESTAURANTE;$(
 
 let me={uid:'',name:'',email:'',role:''};
 let menu=[],mesas={},alertas=[],ventas=[],users=[],cfg={nTables:12};
-let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true;
+let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true,firstComandas=true;
 let subs=[],adminSubs=[],unV=null,unMe=null;
 const isCaja=()=>me.role==='caja'||me.role==='admin';
 const isAdmin=()=>me.role==='admin';
+
+// Normaliza a ASCII para impresoras que interpretan mal UTF-8/GBK
+const ascii=s=>String(s??'')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/×/g,'x').replace(/→/g,'->')
+  .replace(/[—–]/g,'-').replace(/[«»“”]/g,'"')
+  .replace(/[‘’]/g,"'").replace(/…/g,'...')
+  .replace(/[−]/g,'-').replace(/·/g,'-')
+  .replace(/[^\x20-\x7E\n\r\t]/g,'');
 
 // Auto-impresión: activada por defecto en PC, desactivada en móviles
 const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -435,7 +444,7 @@ function stopData(){subs.forEach(f=>f());subs=[];adminSubs.forEach(f=>f());admin
 function stopAll(){stopData();if(unMe){unMe();unMe=null}closeTable();hideModal()}
 
 function startData(){
-  stopData();firstAl=true;
+  stopData();firstAl=true;firstComandas=true;
   subs.push(onSnapshot(collection(db,'menu'),s=>{menu=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ord??999)-(b.ord??999)||(a.cat+a.name).localeCompare(b.cat+b.name));renderAll()},fail));
   subs.push(onSnapshot(collection(db,'mesas'),s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(!Array.isArray(x.lines))x.lines=[];m[x.n]=x});mesas=m;renderAll()},fail));
   subs.push(onSnapshot(doc(db,'config','main'),s=>{if(s.exists())cfg={...cfg,...s.data()};renderAll()},fail));
@@ -443,6 +452,11 @@ function startData(){
     subs.push(onSnapshot(
       query(collection(db,'comandas'), where('printed','==',false)),
       s=>{
+        if(firstComandas){
+          s.docs.forEach(d=>{ updateDoc(doc(db,'comandas',d.id),{printed:true}).catch(()=>{}); });
+          firstComandas=false;
+          return;
+        }
         s.docChanges().forEach(change=>{
           if(change.type==='added'){
             const c=change.doc.data();
@@ -512,7 +526,7 @@ function renderHeader(){
   if(apBtn){
     if(isCaja()){
       apBtn.hidden=false;
-      apBtn.textContent=autoPrint?'🖨️ Auto-impresión: Sí':'🖨️ Auto-impresión: No';
+      apBtn.textContent=autoPrint?'Auto-impresion: Si':'Auto-impresion: No';
       apBtn.style.background=autoPrint?'var(--leaf)':'transparent';
       apBtn.style.color=autoPrint?'#fff':'inherit';
       apBtn.style.borderColor=autoPrint?'var(--leaf)':'#c8951c';
@@ -538,7 +552,7 @@ function renderTables(){
       </button>
       ${busy?`<button class="tprice" data-hist="${n}" aria-label="Ver cuenta de mesa ${n}">
         <b>${money(total(t))}</b>
-        <small>${count(t)} productos · ver cuenta</small>
+        <small>${count(t)} productos - ver cuenta</small>
       </button>`:''}
     </div>`;
   }
@@ -546,7 +560,7 @@ function renderTables(){
     const t=mesas[n];
     h+=`<div class="t busy">
       <button class="tmain" data-t="${n}"><span class="n big">${n}</span><small>Fuera de config.</small></button>
-      <button class="tprice" data-hist="${n}"><b>${money(total(t))}</b><small>${count(t)} productos · ver cuenta</small></button>
+      <button class="tprice" data-hist="${n}"><b>${money(total(t))}</b><small>${count(t)} productos - ver cuenta</small></button>
     </div>`;
   });
   $('#tables').innerHTML=h;
@@ -565,18 +579,18 @@ function renderHistModal(){
       <div class="lh">
         <div>
           <div class="nm">${esc(l.name)}<em class="${l.sent?'':'pend'}">${l.sent?'Enviado':'Sin enviar'}</em></div>
-          <div class="sub">${money(l.price)} c/u · ${money(l.price*q)}</div>
+          <div class="sub">${money(l.price)} c/u - ${money(l.price*q)}</div>
         </div>
         <div class="qty">
-          ${caja?`<button data-hdec="${esc(l.id)}" aria-label="Quitar uno">−</button><b>${q}</b><button data-hinc="${esc(l.id)}" aria-label="Agregar uno">+</button>`:`<b>×${q}</b>`}
+          ${caja?`<button data-hdec="${esc(l.id)}" aria-label="Quitar uno">-</button><b>${q}</b><button data-hinc="${esc(l.id)}" aria-label="Agregar uno">+</button>`:`<b>x${q}</b>`}
         </div>
       </div>
       <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span><div class="nt">${nt?esc(nt):'<i class="sub">Sin nota</i>'}</div></div>`).join('')}</div>
       ${caja?`<div style="text-align:end;margin-top:4px"><button class="link" data-hdel="${esc(l.id)}" style="color:var(--tom)">Eliminar plato</button></div>`:''}
     </div>`;
   }).join('');
-  modal(`<h3 class="big">Mesa ${n} · cuenta</h3>
-    <p class="muted" style="margin:0">${count(t)} productos · abierta ${hhmm(t.opened)}${t.waiter?' por '+esc(t.waiter):''}</p>
+  modal(`<h3 class="big">Mesa ${n} - cuenta</h3>
+    <p class="muted" style="margin:0">${count(t)} productos - abierta ${hhmm(t.opened)}${t.waiter?' por '+esc(t.waiter):''}</p>
     <div style="margin-top:10px;max-height:52dvh;overflow:auto">${rows}</div>
     <div class="sum"><div class="g"><span>Total</span><span>${money(total(t))}</span></div></div>
     <div class="row" style="margin-top:12px">
@@ -617,9 +631,9 @@ function renderPanel(){
   $('#menu').innerHTML=menu.length?menu.filter(m=>m.cat===cat).map(m=>`<button class="mi" data-m="${esc(m.id)}"><span>${esc(m.name)}</span><small>${money(m.price)}</small></button>`).join(''):'<p class="empty">El menú está vacío.</p>';
   $('#lines').innerHTML=newLines.length?newLines.map(l=>{
     return `<div class="line" data-l="${esc(l.id)}"><div class="lh">
-      <div><div class="nm">${esc(l.name)}<em class="pend">Sin enviar</em></div><div class="sub">${money(l.price)} c/u · ${money(l.price*qty(l))}</div></div>
-      <div class="qty"><button data-d aria-label="Quitar uno">−</button><b>${qty(l)}</b><button data-i aria-label="Agregar uno">+</button></div></div>
-      <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span><input data-u="${i}" value="${esc(nt)}" placeholder="Nota para este plato (sin cebolla, término medio…)"></div>`).join('')}</div>
+      <div><div class="nm">${esc(l.name)}<em class="pend">Sin enviar</em></div><div class="sub">${money(l.price)} c/u - ${money(l.price*qty(l))}</div></div>
+      <div class="qty"><button data-d aria-label="Quitar uno">-</button><b>${qty(l)}</b><button data-i aria-label="Agregar uno">+</button></div></div>
+      <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span><input data-u="${i}" value="${esc(nt)}" placeholder="Nota para este plato (sin cebolla, termino medio...)"></div>`).join('')}</div>
     </div>`}).join(''):'<p class="empty">No hay platos nuevos por enviar. Agrega platos.</p>';
   const u=unsent(t).reduce((a,l)=>a+qty(l),0),has=t&&t.lines.length;
   $('#pf').innerHTML=`<div class="total big">${money(total(t))}<small>${u?u+' por enviar':count(t)?'todo enviado':'sin pedidos'}</small></div>
@@ -640,9 +654,9 @@ function itemsOf(lines){
   lines.forEach(l=>{const plain=l.notes.filter(n=>!n.trim()).length;if(plain)out.push({q:plain,name:l.name,note:''});l.notes.filter(n=>n.trim()).forEach(n=>out.push({q:1,name:l.name,note:n.trim()}))});
   return out;
 }
-const ticketHTML=k=>`<div class="tk"><h5>Mesa ${k.table}</h5><div class="meta"><span>Comanda #${k.no}</span><span>${hhmm(k.time)}</span><span>Mesero: ${esc(k.waiter)}</span>${k.guests?`<span>${k.guests} pers.</span>`:''}</div>
-  <ul>${k.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.name)}${i.note?`<i>→ ${esc(i.note)}</i>`:''}</li>`).join('')}</ul></div>`;
-const ticketText=k=>`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' · '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n');
+const ticketHTML=k=>`<div class="tk"><h5>Mesa ${ascii(k.table)}</h5><div class="meta"><span>Comanda #${ascii(k.no)}</span><span>${ascii(hhmm(k.time))}</span><span>Mesero: ${esc(ascii(k.waiter))}</span>${k.guests?`<span>${ascii(k.guests)} pers.</span>`:''}</div>
+  <ul>${k.items.map(i=>`<li><b>${ascii(i.q)}x</b> ${esc(ascii(i.name))}${i.note?`<i>-> ${esc(ascii(i.note))}</i>`:''}</li>`).join('')}</ul></div>`;
+const ticketText=k=>ascii(`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' - '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n'));
 function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');window.print()}
 
 async function sendComanda(){
@@ -662,16 +676,14 @@ async function sendComanda(){
       printed:false
     });
   }catch(e){fail(e)}
-  modal(ticketHTML(k)+`<div class="row"><button class="btn" id="prt">Imprimir</button><button class="btn ghost" id="cpy">Copiar</button></div><div class="row" style="margin-top:8px"><button class="btn ghost" data-hide>Listo</button></div>`);
-  $('#prt').onclick=()=>printTicket(k);
-  $('#cpy').onclick=()=>navigator.clipboard.writeText(ticketText(k)).then(()=>toast('Comanda copiada'),()=>toast('No se pudo copiar',true));
+  toast('Comanda enviada');
 }
 
 /* =================== CAJA =================== */
 function cancelLine(lid){
   const t=mesas[cur],l=t&&t.lines.find(x=>x.id===lid);if(!l)return;
   modal(`<h3 class="big">Cancelar ${esc(l.name)}</h3><p class="muted" style="margin:0">Marca cuáles se cancelan. Los administradores reciben un aviso.</p>
-   ${l.notes.map((n,i)=>`<label class="chk"><input type="checkbox" data-k="${i}" checked>Plato ${i+1}${n?' — '+esc(n):''}</label>`).join('')}
+   ${l.notes.map((n,i)=>`<label class="chk"><input type="checkbox" data-k="${i}" checked>Plato ${i+1}${n?' - '+esc(n):''}</label>`).join('')}
    <label class="f">Motivo<select id="why"><option>El cliente cambió de opinión</option><option>Error del mesero</option><option>Demora en cocina</option><option>Plato agotado</option><option>Otro</option></select></label>
    <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn red" id="okC">Cancelar platos</button></div>`);
   $('#okC').onclick=()=>{
@@ -695,7 +707,7 @@ function cancelAll(){
 function moveOrder(){
   const t=mesas[cur],opts=[];for(let n=1;n<=cfg.nTables;n++)if(n!==cur)opts.push(`<option value="${n}">Mesa ${n}${mesas[n]&&mesas[n].lines.length?' (ocupada: se juntan)':''}</option>`);
   modal(`<h3 class="big">Mover pedidos</h3><p class="muted" style="margin:0">Elige qué pasa a la otra mesa.</p>
-   ${t.lines.map(l=>`<label class="chk"><input type="checkbox" data-mv="${esc(l.id)}" checked>${qty(l)}× ${esc(l.name)}</label>`).join('')}
+   ${t.lines.map(l=>`<label class="chk"><input type="checkbox" data-mv="${esc(l.id)}" checked>${qty(l)}x ${esc(l.name)}</label>`).join('')}
    <label class="f">A la mesa<select id="dest">${opts.join('')}</select></label>
    <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn" id="okM">Mover</button></div>`);
   $('#okM').onclick=()=>{
@@ -722,13 +734,13 @@ function payTable(){
    <div class="seg" id="discSeg"><button data-ds="pct" class="on">En %</button><button data-ds="val">En pesos</button></div>
    <input id="discV" type="number" min="0" placeholder="0" style="margin-top:6px">
    <input id="discWhy" placeholder="Motivo del descuento (opcional)" style="margin-top:6px">
-   <label class="f">Método de pago<select id="meth">${PAY.map(p=>`<option>${p}</option>`).join('')}</select></label>
+   <label class="f">Metodo de pago<select id="meth">${PAY.map(p=>`<option>${p}</option>`).join('')}</select></label>
    <label class="f" id="cashL">Recibido en efectivo<input id="cash" type="number" min="0" step="1000" placeholder="0"></label>
    <div class="sum" id="sum"></div>
    <div class="row"><button class="btn ghost" data-hide>Volver</button><button class="btn green" id="okP">Confirmar pago</button></div>`);
   const draw=()=>{
     const cash=+$('#cash').value||0;
-    $('#sum').innerHTML=`<div><span>Subtotal</span><span>${money(sub)}</span></div>${disc()?`<div><span>Descuento</span><span>−${money(disc())}</span></div>`:''}${tip()?`<div><span>Propina</span><span>+${money(tip())}</span></div>`:''}
+    $('#sum').innerHTML=`<div><span>Subtotal</span><span>${money(sub)}</span></div>${disc()?`<div><span>Descuento</span><span>-${money(disc())}</span></div>`:''}${tip()?`<div><span>Propina</span><span>+${money(tip())}</span></div>`:''}
      <div class="g"><span>Total a pagar</span><span>${money(grand())}</span></div>${t.guests>1?`<div class="muted"><span>Entre ${t.guests} personas</span><span>${money(grand()/t.guests)} c/u</span></div>`:''}
      ${method==='Efectivo'&&cash?`<div><span>Cambio</span><b>${cash>=grand()?money(cash-grand()):'Falta '+money(grand()-cash)}</b></div>`:''}`;
     $('#cashL').hidden=method!=='Efectivo';
@@ -764,23 +776,23 @@ function renderResumen(){
     .map(([c,b,s])=>`<div class="kpi ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
   const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1].v-a[1].v).slice(0,8),mx=Math.max(1,...e.map(x=>x[1].v));
     return e.length?e.map(([k,x])=>`<div class="br"><span>${esc(k)}</span><div><i style="width:${x.v/mx*100}%"></i></div><b>${x.l}</b></div>`).join(''):'<p class="muted">Sin datos.</p>'};
-  const bp={};v.forEach(x=>{const m=x.method||'—';bp[m]=bp[m]||{v:0};bp[m].v+=+x.total||0});Object.values(bp).forEach(x=>x.l=money(x.v));
+  const bp={};v.forEach(x=>{const m=x.method||'-';bp[m]=bp[m]||{v:0};bp[m].v+=+x.total||0});Object.values(bp).forEach(x=>x.l=money(x.v));
   const bd={};v.forEach(x=>(x.items||[]).forEach(i=>{bd[i.name]=bd[i.name]||{v:0};bd[i.name].v+=+i.q||0}));Object.values(bd).forEach(x=>x.l=x.v);
   $('#byPay').innerHTML=bars(bp);$('#byDish').innerHTML=bars(bd);
-  $('#vtab').innerHTML=v.length?[...v].sort((a,b)=>b.at-a.at).map(x=>`<tr><td>${hhmm(x.at)}</td><td>${esc(x.table)}</td><td>${esc(x.cashier)}</td><td>${esc(x.method)}</td><td class="r">${money(x.tip)}</td><td class="r">${x.discount?'−'+money(x.discount):''}</td><td class="r"><b>${money(x.total)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="muted">No hay cuentas cobradas este día.</td></tr>';
+  $('#vtab').innerHTML=v.length?[...v].sort((a,b)=>b.at-a.at).map(x=>`<tr><td>${hhmm(x.at)}</td><td>${esc(x.table)}</td><td>${esc(x.cashier)}</td><td>${esc(x.method)}</td><td class="r">${money(x.tip)}</td><td class="r">${x.discount?'-'+money(x.discount):''}</td><td class="r"><b>${money(x.total)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="muted">No hay cuentas cobradas este día.</td></tr>';
 }
 function renderAlDot(){const d=$('#alDot');if(!d)return;const n=alertas.filter(a=>!a.seen).length;d.hidden=!n;d.textContent=n}
 function renderAlerts(){
   if(view!=='vAvisos')return;
-  $('#alerts').innerHTML=alertas.length?alertas.map(a=>`<div class="alert ${a.seen?'seen':''}"><b>Mesa ${esc(a.table)} · ${a.kind==='total'?'Cancelación de toda la mesa':'Cancelación de platos'} · ${money(a.amount)}</b>
-    <div>${(a.items||[]).map(i=>`${esc(i.q)}× ${esc(i.name)}`).join(', ')}</div>
-    <div class="muted">${esc(a.reason)} — ${esc(a.by)} (${esc(a.role)}), ${esc(a.day)} ${hhmm(a.at)}</div></div>`).join(''):'<p class="muted">No hay cancelaciones registradas.</p>';
+  $('#alerts').innerHTML=alertas.length?alertas.map(a=>`<div class="alert ${a.seen?'seen':''}"><b>Mesa ${esc(a.table)} - ${a.kind==='total'?'Cancelación de toda la mesa':'Cancelación de platos'} - ${money(a.amount)}</b>
+    <div>${(a.items||[]).map(i=>`${esc(i.q)}x ${esc(i.name)}`).join(', ')}</div>
+    <div class="muted">${esc(a.reason)} - ${esc(a.by)} (${esc(a.role)}), ${esc(a.day)} ${hhmm(a.at)}</div></div>`).join(''):'<p class="muted">No hay cancelaciones registradas.</p>';
 }
 function renderMenuEdit(){
   if(view!=='vMenu')return;
   if(document.activeElement&&document.activeElement.closest('#medit'))return;
   $('#nTables').value=cfg.nTables;
-  $('#medit').innerHTML=menu.length?menu.map(m=>`<div class="mrow" data-row="${esc(m.id)}"><input data-f="name" value="${esc(m.name)}" aria-label="Nombre"><input data-f="cat" value="${esc(m.cat)}" aria-label="Categoría" list="catList"><input data-f="price" type="number" min="0" step="100" value="${+m.price||0}" aria-label="Precio"><button data-del aria-label="Eliminar ${esc(m.name)}">×</button></div>`).join(''):'<p class="muted">Aún no hay platos. Agrega el primero abajo.</p>';
+  $('#medit').innerHTML=menu.length?menu.map(m=>`<div class="mrow" data-row="${esc(m.id)}"><input data-f="name" value="${esc(m.name)}" aria-label="Nombre"><input data-f="cat" value="${esc(m.cat)}" aria-label="Categoría" list="catList"><input data-f="price" type="number" min="0" step="100" value="${+m.price||0}" aria-label="Precio"><button data-del aria-label="Eliminar ${esc(m.name)}">x</button></div>`).join(''):'<p class="muted">Aún no hay platos. Agrega el primero abajo.</p>';
   $('#catList').innerHTML=cats().map(c=>`<option value="${esc(c)}">`).join('');
 }
 function renderUsers(){
@@ -799,7 +811,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)showView(b.datas
 $('#apBtn').onclick=()=>{
   autoPrint=!autoPrint;
   localStorage.setItem('autoprint',autoPrint?'1':'0');
-  toast(autoPrint?'Auto-impresión activada en este equipo':'Auto-impresión desactivada');
+  toast(autoPrint?'Auto-impresion activada en este equipo':'Auto-impresion desactivada');
   renderHeader();
   if(isCaja())startData();
 };
