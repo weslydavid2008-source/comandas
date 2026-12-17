@@ -30,7 +30,6 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--card)
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* ---------- acceso ---------- */
 #auth{min-height:100dvh;padding-top:calc(24px + env(safe-area-inset-top));display:grid;place-items:center;padding:24px 16px;background:var(--mus)}
 .acard{background:var(--bg);border-radius:22px;padding:24px;width:100%;max-width:400px;box-shadow:0 10px 40px rgb(0 0 0/.15)}
 .acard h1{margin:0 0 4px;font-size:44px}
@@ -40,7 +39,6 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--card)
 .err{color:var(--tom);font-size:14px;font-weight:600;min-height:1em}
 .ok{color:var(--leaf);font-size:14px;font-weight:600}
 
-/* ---------- encabezado y navegación ---------- */
 header{background:var(--mus);color:var(--musInk);padding-top:env(safe-area-inset-top)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;padding-block:12px;flex-wrap:wrap}
 header h1{margin:0;font-size:38px}
@@ -52,7 +50,6 @@ nav button{color:var(--bg);opacity:.65;padding:0 14px;font-weight:600;position:r
 nav button.on{opacity:1;background:color-mix(in srgb,var(--bg) 14%,transparent)}
 nav .dot{position:absolute;top:3px;right:2px;background:var(--tom);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:18px}
 
-/* ---------- vistas ---------- */
 .view{display:none;padding-block:20px}.view.on{display:block}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .bar h2{margin:0;font-size:32px}
@@ -74,7 +71,6 @@ nav .dot{position:absolute;top:3px;right:2px;background:var(--tom);color:#fff;bo
 .t .tag{font-size:12px;font-weight:700;color:var(--tom)}
 .banner{background:color-mix(in srgb,var(--tom) 14%,var(--card));border:1.5px solid var(--tom);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 
-/* ---------- panel de mesa ---------- */
 .sheet{position:fixed;inset:0;z-index:30;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
 .panel{background:var(--bg);width:100%;max-width:780px;max-height:95dvh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;overflow:hidden}
@@ -114,7 +110,6 @@ nav .dot{position:absolute;top:3px;right:2px;background:var(--tom);color:#fff;bo
 .pf .total small{display:block;font-family:Inter;font-size:12px;color:var(--soft)}
 .pf .btn{flex:1 1 auto}
 
-/* ---------- administración ---------- */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
 .kpi{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px}
 .kpi b{display:block;font-family:"Bebas Neue";font-size:40px;line-height:1;font-weight:400}
@@ -143,7 +138,6 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 .cfg{display:flex;gap:10px;align-items:end;margin-bottom:22px;flex-wrap:wrap}
 .cfg label{font-size:14px;font-weight:600}.cfg input{width:110px;display:block;margin-top:4px}
 
-/* ---------- ventanas ---------- */
 .modal{position:fixed;inset:0;z-index:40;background:rgb(0 0 0/.5);display:none;align-items:center;justify-content:center;padding:16px}
 .modal.on{display:flex}
 .modal .box{background:var(--bg);border-radius:18px;padding:18px;width:100%;max-width:420px;max-height:92dvh;overflow:auto}
@@ -163,7 +157,6 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--leaf);color:#fff;padding:10px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90vw;text-align:center}
 .toast.bad{background:var(--tom)}
 
-/* ---------- impresión de comanda ---------- */
 #printArea{display:none}
 @media print{
   @page{size:58mm auto;margin:2mm}
@@ -180,12 +173,10 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 </head>
 <body>
 
-<!-- =================== ACCESO =================== -->
 <section id="auth">
   <div class="acard">
     <h1 class="big" id="aTitle">Mesas y comandas</h1>
     <p class="muted" id="aSub" style="margin:0">Entra con tu correo.</p>
-
     <form id="fLogin">
       <label>Correo<input type="email" id="lEmail" autocomplete="email" required></label>
       <label>Contraseña<input type="password" id="lPass" autocomplete="current-password" required></label>
@@ -247,11 +238,15 @@ td select{min-height:38px;padding:6px 8px;width:auto}
   </div>
 </section>
 
-<!-- =================== APP =================== -->
 <div id="app" hidden>
 <header><div class="wrap">
   <h1 class="big" id="hTitle">Mesas y comandas</h1>
-  <div class="who"><span class="pill" id="rolePill"></span><span id="whoName"></span><button data-out>Salir</button></div>
+  <div class="who">
+    <span class="pill" id="rolePill"></span>
+    <span id="whoName"></span>
+    <button id="apBtn" hidden title="Imprimir comandas automáticamente en este equipo"></button>
+    <button data-out>Salir</button>
+  </div>
 </div></header>
 
 <section id="vMesas" class="view on"><div class="wrap">
@@ -350,6 +345,12 @@ let subs=[],adminSubs=[],unV=null,unMe=null;
 const isCaja=()=>me.role==='caja'||me.role==='admin';
 const isAdmin=()=>me.role==='admin';
 
+// Auto-impresión: activada por defecto en PC, desactivada en móviles
+const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+let autoPrint = localStorage.getItem('autoprint');
+autoPrint = autoPrint===null ? !isMobile : autoPrint==='1';
+let printQueue=[], printing=false;
+
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
 function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on')}
 function hideModal(){$('#modal').classList.remove('on');histN=null}
@@ -438,6 +439,20 @@ function startData(){
   subs.push(onSnapshot(collection(db,'menu'),s=>{menu=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ord??999)-(b.ord??999)||(a.cat+a.name).localeCompare(b.cat+b.name));renderAll()},fail));
   subs.push(onSnapshot(collection(db,'mesas'),s=>{const m={};s.docs.forEach(d=>{const x=d.data();if(!Array.isArray(x.lines))x.lines=[];m[x.n]=x});mesas=m;renderAll()},fail));
   subs.push(onSnapshot(doc(db,'config','main'),s=>{if(s.exists())cfg={...cfg,...s.data()};renderAll()},fail));
+  if(isCaja() && autoPrint){
+    subs.push(onSnapshot(
+      query(collection(db,'comandas'), where('printed','==',false)),
+      s=>{
+        s.docChanges().forEach(change=>{
+          if(change.type==='added'){
+            const c=change.doc.data();
+            enqueuePrint(change.doc.id,{no:c.no,table:c.table,waiter:c.waiter,guests:c.guests,time:c.time,items:c.items});
+          }
+        });
+      },
+      e=>console.warn('comandas listener',e)
+    ));
+  }
   if(isAdmin()){
     adminSubs.push(onSnapshot(query(collection(db,'alertas'),orderBy('at','desc'),limit(100)),s=>{
       alertas=s.docs.map(d=>({id:d.id,...d.data()}));
@@ -447,6 +462,28 @@ function startData(){
     adminSubs.push(onSnapshot(collection(db,'users'),s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));renderUsers()},fail));
     subVentas();
   }else{alertas=[];users=[];ventas=[]}
+}
+
+/* =================== COLA DE IMPRESIÓN AUTOMÁTICA =================== */
+function enqueuePrint(docId,k){
+  if(!autoPrint)return;
+  if(printQueue.some(x=>x.docId===docId))return;
+  printQueue.push({docId,k});
+  runPrintQueue();
+}
+async function runPrintQueue(){
+  if(printing||!printQueue.length)return;
+  printing=true;
+  const it=printQueue.shift();
+  try{
+    $('#printArea').innerHTML=ticketHTML(it.k).replace('class="tk"','');
+    window.print();
+  }catch(e){console.error('Error imprimiendo',e)}
+  try{
+    await updateDoc(doc(db,'comandas',it.docId),{printed:true,printedAt:Date.now()});
+  }catch(e){console.error('Error marcando impresa',e)}
+  printing=false;
+  if(printQueue.length)setTimeout(runPrintQueue,1500);
 }
 
 /* =================== ESCRITURAS =================== */
@@ -471,6 +508,18 @@ const cats=()=>[...new Set(menu.map(m=>m.cat))];
 
 function renderHeader(){
   $('#rolePill').textContent=ROLES[me.role]||'';$('#whoName').textContent=me.name;
+  const apBtn=$('#apBtn');
+  if(apBtn){
+    if(isCaja()){
+      apBtn.hidden=false;
+      apBtn.textContent=autoPrint?'🖨️ Auto-impresión: Sí':'🖨️ Auto-impresión: No';
+      apBtn.style.background=autoPrint?'var(--leaf)':'transparent';
+      apBtn.style.color=autoPrint?'#fff':'inherit';
+      apBtn.style.borderColor=autoPrint?'var(--leaf)':'#c8951c';
+    }else{
+      apBtn.hidden=true;
+    }
+  }
   const tabs=TABS[me.role]||['vMesas'];if(!tabs.includes(view))view='vMesas';
   $('#nav').innerHTML=tabs.map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${TABNAME[v]}${v==='vAvisos'?'<span class="dot" id="alDot" hidden></span>':''}</button>`).join('');
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===view));
@@ -596,12 +645,23 @@ const ticketHTML=k=>`<div class="tk"><h5>Mesa ${k.table}</h5><div class="meta"><
 const ticketText=k=>`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' · '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n');
 function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');window.print()}
 
-function sendComanda(){
+async function sendComanda(){
   const t=mesas[cur],u=unsent(t);if(!u.length)return;
   t.comandas=(t.comandas||0)+1;
   const k={no:t.comandas,table:cur,waiter:me.name,guests:t.guests,time:Date.now(),items:itemsOf(u)};
   u.forEach(l=>l.sent=true);
   saveMesa(cur);renderPanel();renderTables();
+  try{
+    await addDoc(collection(db,'comandas'),{
+      table:k.table,
+      no:k.no,
+      waiter:k.waiter,
+      guests:k.guests||0,
+      time:k.time,
+      items:k.items,
+      printed:false
+    });
+  }catch(e){fail(e)}
   modal(ticketHTML(k)+`<div class="row"><button class="btn" id="prt">Imprimir</button><button class="btn ghost" id="cpy">Copiar</button></div><div class="row" style="margin-top:8px"><button class="btn ghost" data-hide>Listo</button></div>`);
   $('#prt').onclick=()=>printTicket(k);
   $('#cpy').onclick=()=>navigator.clipboard.writeText(ticketText(k)).then(()=>toast('Comanda copiada'),()=>toast('No se pudo copiar',true));
@@ -736,6 +796,13 @@ function renderAll(){if(!me.role)return;renderTables();renderPanel();renderResum
 
 /* =================== EVENTOS =================== */
 $('#nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)showView(b.dataset.v)};
+$('#apBtn').onclick=()=>{
+  autoPrint=!autoPrint;
+  localStorage.setItem('autoprint',autoPrint?'1':'0');
+  toast(autoPrint?'Auto-impresión activada en este equipo':'Auto-impresión desactivada');
+  renderHeader();
+  if(isCaja())startData();
+};
 $('#tables').onclick=e=>{
   const h=e.target.closest('[data-hist]');if(h){showTableHistory(+h.dataset.hist);return}
   const b=e.target.closest('[data-t]');if(b)openTable(+b.dataset.t);
