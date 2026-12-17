@@ -69,6 +69,16 @@ nav .dot{position:absolute;top:3px;right:2px;background:var(--tom);color:#fff;bo
 .t.busy{border-color:var(--mus);background:color-mix(in srgb,var(--mus) 16%,var(--card))}
 .t.wait{border-color:var(--tom);background:color-mix(in srgb,var(--tom) 12%,var(--card))}
 .t .tag{font-size:12px;font-weight:700;color:var(--tom)}
+.zone{margin-bottom:22px}
+.zh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.zh h3{margin:0;font-size:30px}
+.zh span{font-size:13px;color:var(--soft)}
+.zgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px}
+.zgrid .gap{min-height:0}
+.zgrid .t{min-height:120px}
+.zgrid .t .n{font-size:48px}
+.tv{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;color:var(--soft);font-size:12px;font-weight:600;padding-bottom:2px}
+.tv svg{width:78%;max-width:120px;height:auto}
 .banner{background:color-mix(in srgb,var(--tom) 14%,var(--card));border:1.5px solid var(--tom);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 
 .sheet{position:fixed;inset:0;z-index:30;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center}
@@ -256,7 +266,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
     <h2 class="big">Salón</h2>
     <div class="legend"><span><i style="background:var(--line)"></i>Libre</span><span><i style="background:var(--mus)"></i>Ocupada</span><span><i style="background:var(--tom)"></i>Pedido sin enviar</span></div>
   </div>
-  <div class="tables" id="tables"></div>
+  <div id="tables"></div>
 </div></section>
 
 <section id="vResumen" class="view"><div class="wrap">
@@ -274,7 +284,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 
 <section id="vMenu" class="view"><div class="wrap">
   <div class="bar"><h2 class="big">Menú</h2></div>
-  <div class="cfg"><label>Número de mesas<input id="nTables" type="number" min="1" max="99"></label></div>
+  <p class="muted" style="margin-top:0">Las mesas y zonas del salón (Adentro y Afuera) están fijas en la app.</p>
   <div class="medit" id="medit"></div>
   <form class="add" id="addForm">
     <input id="aName" placeholder="Plato nuevo" required>
@@ -559,28 +569,36 @@ function renderHeader(){
 }
 function showView(v){view=v;renderHeader();renderAll();scrollTo(0,0)}
 
-function renderTables(){
-  let h='';
-  for(let n=1;n<=cfg.nTables;n++){
-    const t=mesas[n],busy=t&&t.lines&&t.lines.length,wait=busy&&unsent(t).length;
-    h+=`<div class="t${wait?' wait':busy?' busy':''}">
+// Distribución del salón: cada zona es una cuadrícula de 3 columnas.
+// 'tv' = pantalla, null = espacio vacío, número = mesa.
+const ZONAS=[
+  {name:'Adentro',cells:['tv',null,null, 1,2,3]},
+  {name:'Afuera', cells:[4,6,null, 5,7]}
+];
+const ALL_TABLES=ZONAS.flatMap(z=>z.cells.filter(c=>typeof c==='number'));
+const TV_SVG='<svg viewBox="0 0 120 80" aria-hidden="true"><rect x="4" y="4" width="112" height="60" rx="5" fill="currentColor"/><rect x="10" y="10" width="100" height="48" rx="2" fill="var(--bg)"/><rect x="54" y="64" width="12" height="7" fill="currentColor"/><rect x="38" y="71" width="44" height="5" rx="2" fill="currentColor"/></svg>';
+function tableCard(n){
+  const t=mesas[n],busy=t&&t.lines&&t.lines.length,wait=busy&&unsent(t).length;
+  return `<div class="t${wait?' wait':busy?' busy':''}">
       <button class="tmain" data-t="${n}" aria-label="Mesa ${n}">
         <span class="n big">${n}</span>
-        <span><small>${busy?(wait?'Falta enviar comanda':'Ocupada'):'Libre'}</small>${wait?'<span class="tag">Sin enviar</span>':''}</span>
+        <span><small>${busy?(wait?'Falta enviar':'Ocupada'):'Libre'}</small></span>
       </button>
       ${busy?`<button class="tprice" data-hist="${n}" aria-label="Ver cuenta de mesa ${n}">
         <b>${money(total(t))}</b>
-        <small>${count(t)} productos - ver cuenta</small>
+        <small>${count(t)} prod. - ver cuenta</small>
       </button>`:''}
     </div>`;
-  }
-  Object.keys(mesas).filter(n=>+n>cfg.nTables && mesas[n] && mesas[n].lines && mesas[n].lines.length).forEach(n=>{
-    const t=mesas[n];
-    h+=`<div class="t busy">
-      <button class="tmain" data-t="${n}"><span class="n big">${n}</span><small>Fuera de config.</small></button>
-      <button class="tprice" data-hist="${n}"><b>${money(total(t))}</b><small>${count(t)} productos - ver cuenta</small></button>
-    </div>`;
-  });
+}
+function renderTables(){
+  let h=ZONAS.map(z=>{
+    const nums=z.cells.filter(c=>typeof c==='number');
+    const busy=nums.filter(n=>mesas[n]&&mesas[n].lines&&mesas[n].lines.length).length;
+    return `<section class="zone"><div class="zh"><h3 class="big">${z.name}</h3><span>${busy} de ${nums.length} ocupadas</span></div>
+      <div class="zgrid">${z.cells.map(c=>c==='tv'?`<div class="tv">${TV_SVG}<span>Pantalla</span></div>`:c==null?'<div class="gap"></div>':tableCard(c)).join('')}</div></section>`;
+  }).join('');
+  const otras=Object.keys(mesas).map(Number).filter(n=>!ALL_TABLES.includes(n)&&mesas[n]&&mesas[n].lines&&mesas[n].lines.length);
+  if(otras.length)h+=`<section class="zone"><div class="zh"><h3 class="big">Otras mesas</h3><span>Pedidos guardados en mesas que ya no están en el salón</span></div><div class="zgrid">${otras.map(tableCard).join('')}</div></section>`;
   $('#tables').innerHTML=h;
   $('#msg').innerHTML=!menu.length?`<div class="banner">${isAdmin()?'El menú está vacío. <button class="link" id="seed">Cargar el menú del restaurante</button> o agrega platos en la pestaña Menú.':'El menú todavía está vacío. Pídele al administrador que agregue los platos.'}</div>`:'';
 }
@@ -750,7 +768,7 @@ function cancelAll(){
   };
 }
 function moveOrder(){
-  const t=mesas[cur],opts=[];for(let n=1;n<=cfg.nTables;n++)if(n!==cur)opts.push(`<option value="${n}">Mesa ${n}${mesas[n]&&mesas[n].lines.length?' (ocupada: se juntan)':''}</option>`);
+  const t=mesas[cur],opts=[];for(const n of ALL_TABLES)if(n!==cur)opts.push(`<option value="${n}">Mesa ${n}${mesas[n]&&mesas[n].lines.length?' (ocupada: se juntan)':''}</option>`);
   modal(`<h3 class="big">Mover pedidos</h3><p class="muted" style="margin:0">Elige qué pasa a la otra mesa.</p>
    ${t.lines.map(l=>`<label class="chk"><input type="checkbox" data-mv="${esc(l.id)}" checked>${qty(l)}x ${esc(l.name)}</label>`).join('')}
    <label class="f">A la mesa<select id="dest">${opts.join('')}</select></label>
@@ -836,7 +854,6 @@ function renderAlerts(){
 function renderMenuEdit(){
   if(view!=='vMenu')return;
   if(document.activeElement&&document.activeElement.closest('#medit'))return;
-  $('#nTables').value=cfg.nTables;
   $('#medit').innerHTML=menu.length?menu.map(m=>`<div class="mrow" data-row="${esc(m.id)}"><input data-f="name" value="${esc(m.name)}" aria-label="Nombre"><input data-f="cat" value="${esc(m.cat)}" aria-label="Categoría" list="catList"><input data-f="price" type="number" min="0" step="100" value="${+m.price||0}" aria-label="Precio"><button data-del aria-label="Eliminar ${esc(m.name)}">x</button></div>`).join(''):'<p class="muted">Aún no hay platos. Agrega el primero abajo.</p>';
   $('#catList').innerHTML=cats().map(c=>`<option value="${esc(c)}">`).join('');
 }
@@ -894,7 +911,6 @@ $('#mbox').addEventListener('click',e=>{
 });
 $('#rDay').onchange=e=>{rDay=e.target.value||dayOf(Date.now());subVentas()};
 $('#seenAll').onclick=async()=>{for(const a of alertas.filter(a=>!a.seen))await updateDoc(doc(db,'alertas',a.id),{seen:true}).catch(fail)};
-$('#nTables').onchange=e=>{const n=Math.max(1,Math.min(99,+e.target.value||1));write('cfg',()=>setDoc(doc(db,'config','main'),{...cfg,nTables:n}))};
 $('#medit').addEventListener('change',e=>{
   const r=e.target.closest('[data-row]'),f=e.target.dataset.f;if(!r||!f)return;const m=menu.find(x=>x.id===r.dataset.row);if(!m)return;
   const val=f==='price'?(+e.target.value||0):e.target.value.trim();if(!val&&f!=='price')return;
