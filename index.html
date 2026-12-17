@@ -363,7 +363,11 @@ let printQueue=[], printing=false;
 
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast'+(bad?' bad':'');t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
 function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on')}
-function hideModal(){$('#modal').classList.remove('on');histN=null}
+function cancelWait(){
+  if(unWait){unWait();unWait=null}
+  if(waitTimer){clearTimeout(waitTimer);waitTimer=null}
+}
+function hideModal(){$('#modal').classList.remove('on');histN=null;cancelWait()}
 const fail=e=>{console.error(e);toast(e&&e.code==='permission-denied'?'No tienes permiso para hacer eso.':'No se pudo guardar. Revisa la conexión.',true)};
 
 /* =================== ACCESO =================== */
@@ -453,11 +457,10 @@ function startData(){
     subs.push(onSnapshot(
       query(collection(db,'comandas'), where('printed','==',false)),
       s=>{
-        if(firstComandas){
-          s.docs.forEach(d=>{ updateDoc(doc(db,'comandas',d.id),{printed:true}).catch(()=>{}); });
-          firstComandas=false;
-          return;
-        }
+              if(firstComandas){
+        firstComandas=false;
+        return;
+      }
         s.docChanges().forEach(change=>{
           if(change.type==='added'){
             const c=change.doc.data();
@@ -494,8 +497,9 @@ async function runPrintQueue(){
     $('#printArea').innerHTML=ticketHTML(it.k).replace('class="tk"','');
     window.print();
   }catch(e){console.error('Error imprimiendo',e)}
-  try{
+    try{
     await updateDoc(doc(db,'comandas',it.docId),{printed:true,printedAt:Date.now()});
+    toast('Impresión correcta (Mesa '+it.k.table+')');
   }catch(e){console.error('Error marcando impresa',e)}
   printing=false;
   if(printQueue.length)setTimeout(runPrintQueue,1500);
@@ -662,12 +666,11 @@ function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="
 
 async function sendComanda(){
   const t=mesas[cur],u=unsent(t);if(!u.length)return;
-  t.comandas=(t.comandas||0)+1;
-  const k={no:t.comandas,table:cur,waiter:me.name,guests:t.guests,time:Date.now(),items:itemsOf(u)};
-  u.forEach(l=>l.sent=true);
-  saveMesa(cur);renderPanel();renderTables();
+  const nextNo=(t.comandas||0)+1;
+  const k={no:nextNo,table:cur,waiter:me.name,guests:t.guests,time:Date.now(),items:itemsOf(u)};
+  const cRef=doc(collection(db,'comandas'));
   try{
-    await addDoc(collection(db,'comandas'),{
+    await setDoc(cRef,{
       table:k.table,
       no:k.no,
       waiter:k.waiter,
@@ -676,10 +679,38 @@ async function sendComanda(){
       items:k.items,
       printed:false
     });
-  }catch(e){fail(e)}
-  toast('Comanda enviada');
+  }catch(e){
+    fail(e);
+    toast('No se pudo enviar a impresora. Revisa reglas de comandas.',true);
+    return;
+  }
+  t.comandas=nextNo;
+  u.forEach(l=>l.sent=true);
+  saveMesa(cur);renderPanel();renderTables();
+  waitForPrint(cRef,k);
 }
-
+function waitForPrint(cRef,k){
+  cancelWait();
+  modal(`<h3 class="big">Mesa ${k.table} - comanda #${k.no}</h3>
+    <p id="pwMsg" class="muted" style="margin:0">Esperando confirmación de impresión...</p>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" data-hide id="pwClose">Cerrar</button></div>`);
+  unWait=onSnapshot(cRef, snap=>{
+    const msg=$('#pwMsg'); if(!msg) return;
+    if(!snap.exists()) return;
+    const d=snap.data();
+    if(d.printed===true){
+      msg.innerHTML='<span style="color:var(--leaf);font-weight:700">Impresión correcta</span>';
+      if(waitTimer){clearTimeout(waitTimer);waitTimer=null}
+      const b=$('#pwClose'); if(b) b.textContent='Listo';
+    }
+  }, e=>console.warn(e));
+  waitTimer=setTimeout(()=>{
+    const msg=$('#pwMsg'); if(!msg) return;
+    if(!msg.textContent.includes('Impresión correcta')){
+      msg.innerHTML='<span style="color:var(--tom);font-weight:600">No se confirmó la impresión todavía. Verifica que la caja/PC esté encendida y con Auto-impresión activa.</span>';
+    }
+  },12000);
+}
 /* =================== CAJA =================== */
 function cancelLine(lid){
   const t=mesas[cur],l=t&&t.lines.find(x=>x.id===lid);if(!l)return;
