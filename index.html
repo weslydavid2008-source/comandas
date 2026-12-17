@@ -342,6 +342,7 @@ let me={uid:'',name:'',email:'',role:''};
 let menu=[],mesas={},alertas=[],ventas=[],users=[],cfg={nTables:12};
 let cur=null,histN=null,cat=null,ptab='add',view='vMesas',rDay=dayOf(Date.now()),dirty=false,firstAl=true,firstComandas=true;
 let subs=[],adminSubs=[],unV=null,unMe=null;
+let unWait=null, waitTimer=null;
 const isCaja=()=>me.role==='caja'||me.role==='admin';
 const isAdmin=()=>me.role==='admin';
 
