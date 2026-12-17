@@ -245,6 +245,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
     <span class="pill" id="rolePill"></span>
     <span id="whoName"></span>
     <button id="apBtn" hidden title="Imprimir comandas automáticamente en este equipo"></button>
+    <button id="testPrint" hidden title="Imprimir una prueba en este PC">Probar impresora</button>
     <button data-out>Salir</button>
   </div>
 </div></header>
@@ -466,7 +467,7 @@ function startData(){
         s.docChanges().forEach(change=>{
           if(change.type==='added'){
             const c=change.doc.data();
-            const esVieja = c.time && c.time < startTime - 15000;
+            const esVieja = c.time && c.time < startTime - 10*60*1000;
             if(esVieja){
               updateDoc(doc(db,'comandas',change.doc.id),{printed:true}).catch(()=>{});
               return;
@@ -502,6 +503,7 @@ async function runPrintQueue(){
   const it=printQueue.shift();
   try{
     $('#printArea').innerHTML=ticketHTML(it.k).replace('class="tk"','');
+    await new Promise(r=>setTimeout(r,180));
     window.print();
   }catch(e){showError('Error al mandar a impresora en este PC',e)}
   try{
@@ -548,6 +550,8 @@ function renderHeader(){
       apBtn.hidden=true;
     }
   }
+  const tp=$('#testPrint');
+  if(tp) tp.hidden = !isCaja();
   const tabs=TABS[me.role]||['vMesas'];if(!tabs.includes(view))view='vMesas';
   $('#nav').innerHTML=tabs.map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${TABNAME[v]}${v==='vAvisos'?'<span class="dot" id="alDot" hidden></span>':''}</button>`).join('');
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===view));
@@ -615,7 +619,7 @@ function renderHistModal(){
   const bp=document.getElementById('hPrint');
   if(bp)bp.onclick=()=>{
     const k={no:t.comandas||1,table:n,waiter:t.waiter||'Usuario',guests:t.guests||0,time:Date.now(),items:t.lines.map(l=>({q:qty(l),name:l.name,note:l.notes.filter(x=>x.trim()).join(', ')}))};
-    printTicket(k);
+    requestPrint(k);
   };
   const b=document.getElementById('hPay');
   if(b)b.onclick=()=>{const nn=histN;hideModal();cur=+nn;payTable()};
@@ -677,7 +681,21 @@ function itemsOf(lines){
 const ticketHTML=k=>`<div class="tk"><h5>Mesa ${ascii(k.table)}</h5><div class="meta"><span>Comanda #${ascii(k.no)}</span><span>${ascii(hhmm(k.time))}</span><span>Mesero: ${esc(ascii(k.waiter||'Usuario'))}</span>${k.guests?`<span>${ascii(k.guests)} pers.</span>`:''}</div>
   <ul>${k.items.map(i=>`<li><b>${ascii(i.q)}x</b> ${esc(ascii(i.name))}${i.note?`<i>-> ${esc(ascii(i.note))}</i>`:''}</li>`).join('')}</ul></div>`;
 const ticketText=k=>ascii(`COMANDA #${k.no}\nMesa ${k.table}${k.guests?' - '+k.guests+' pers.':''}\nMesero: ${k.waiter}\nHora: ${hhmm(k.time)}\n------------------\n`+k.items.map(i=>`${i.q} x ${i.name}${i.note?'\n   > '+i.note:''}`).join('\n'));
-function printTicket(k){$('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');window.print()}
+function printTicket(k){
+  $('#printArea').innerHTML=ticketHTML(k).replace('class="tk"','');
+  const run=()=>{ try{ window.print(); }catch(e){ showError('Error al abrir impresion local',e); } };
+  if(isMobile) run(); else setTimeout(run,180);
+}
+async function requestPrint(k){
+  if(isCaja() && !isMobile){ printTicket(k); return; }
+  try{
+    await addDoc(collection(db,'comandas'),{
+      table:k.table, no:k.no, waiter:k.waiter||myName(), guests:k.guests||0,
+      time:Date.now(), items:k.items, printed:false, reprint:true
+    });
+    toast('Impresion enviada al PC');
+  }catch(e){ showError('Error enviando impresion al PC',e); }
+}
 
 async function sendComanda(){
   const t=mesas[cur],u=unsent(t);if(!u.length)return;
@@ -702,7 +720,7 @@ async function sendComanda(){
   modal(ticketHTML(k)+`
     <div class="row"><button class="btn red" id="prt">Imprimir</button><button class="btn ghost" id="cpy">Copiar</button></div>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-hide>Listo</button></div>`);
-  $('#prt').onclick=()=>printTicket(k);
+  $('#prt').onclick=()=>requestPrint(k);
   $('#cpy').onclick=()=>navigator.clipboard.writeText(ticketText(k)).then(()=>toast('Comanda copiada'),()=>toast('No se pudo copiar',true));
 }
 
@@ -841,6 +859,9 @@ $('#apBtn').onclick=()=>{
   toast(autoPrint?'Auto-impresion activada en este equipo':'Auto-impresion desactivada');
   renderHeader();
   if(isCaja())startData();
+};
+$('#testPrint').onclick=()=>{
+  requestPrint({no:'TEST',table:'0',waiter:myName(),guests:0,time:Date.now(),items:[{q:1,name:'PRUEBA DE IMPRESORA',note:''}]});
 };
 $('#tables').onclick=e=>{
   const h=e.target.closest('[data-hist]');if(h){showTableHistory(+h.dataset.hist);return}
