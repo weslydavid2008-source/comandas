@@ -17,7 +17,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fffdf8,#15120f);--ink:light-dark(#1d1a17,#f4eee6);--soft:light-dark(#6d655c,#b3aa9f);--card:light-dark(#fff,#211d19);--line:light-dark(#e8e1d6,#3a332c);--mus:#d4a72c;--tom:#c8102e;--leaf:#2f7d4f;--musInk:#141010;--gold:#d4a72c;--red:#c8102e;--black:#141010}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:24px}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
@@ -45,7 +45,7 @@ header h1{margin:0;font-size:38px;color:var(--gold)}
 .who{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;flex-wrap:wrap}
 .who .pill{background:var(--gold);color:var(--black);border-radius:20px;padding:4px 12px;font-size:13px}
 .who button{border:1.5px solid var(--gold);color:#f4eee6;padding:0 12px;min-height:38px;font-size:14px;font-weight:600}
-nav{position:fixed;inset:auto 0 0 0;z-index:20;background:var(--black);border-top:2px solid var(--gold);display:flex;justify-content:safe center;gap:4px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom));overflow-x:auto}
+nav{position:sticky;top:0;z-index:20;background:var(--black);border-bottom:2px solid var(--gold);display:flex;justify-content:safe center;gap:4px;padding:8px;overflow-x:auto}
 nav button{color:var(--gold);opacity:.75;padding:0 10px;font-weight:600;position:relative;flex:none}
 nav button.on{opacity:1;background:var(--red);color:#fff}
 nav .dot{position:absolute;top:3px;right:2px;background:var(--tom);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:18px}
@@ -164,7 +164,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
 .tk h5{margin:0;font-family:"Bebas Neue";font-size:44px;line-height:1;font-weight:400}
 .tk .meta{font-size:13px;border-bottom:1.5px dashed #999;padding-bottom:8px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tk ul{list-style:none;margin:0;padding:0}.tk li{padding:4px 0}.tk li b{display:inline-block;min-width:34px}.tk li i{display:block;font-size:13px;padding-left:34px;font-style:normal}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--black);color:var(--gold);border:1.5px solid var(--gold);padding:10px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--black);color:var(--gold);border:1.5px solid var(--gold);padding:10px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90vw;text-align:center}
 .tk .rl{display:flex;justify-content:space-between;gap:8px}.tk .rc{text-align:center}.tk .rt{font-weight:700;font-size:17px}
 .toast.bad{background:var(--red);color:#fff;border-color:var(--red)}
 
@@ -261,6 +261,7 @@ td select{min-height:38px;padding:6px 8px;width:auto}
     <button data-out>Salir</button>
   </div>
 </div></header>
+<nav id="nav"></nav>
 
 <section id="vMesas" class="view on"><div class="wrap">
   <div id="msg"></div>
@@ -310,13 +311,12 @@ td select{min-height:38px;padding:6px 8px;width:auto}
     <button class="x" id="close" aria-label="Cerrar">×</button></div>
   <div class="pb">
     <div class="tabs2" id="ptabs"><button data-p="add" class="on">Agregar platos</button><button data-p="ord">Nuevo pedido <span id="ordCount"></span></button></div>
-    <div id="pAdd"><div class="cats" id="cats"></div><div class="menu" id="menu"></div></div>
+    <div id="pAdd"><button class="btn gold" id="customBtn" style="width:100%;margin-bottom:12px">+ Plato diferente (pescado del día, precio por peso)</button><div class="cats" id="cats"></div><div class="menu" id="menu"></div></div>
     <div id="pOrd" hidden><div id="lines"></div></div>
   </div>
   <div class="pf" id="pf"></div>
 </div></div>
 
-<nav id="nav"></nav>
 </div>
 
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
@@ -708,7 +708,7 @@ function renderPanel(){
   $('#menu').innerHTML=menu.length?menu.filter(m=>m.cat===cat).map(m=>`<button class="mi" data-m="${esc(m.id)}"><span>${esc(m.name)}</span><small>${money(m.price)}</small></button>`).join(''):'<p class="empty">El menú está vacío.</p>';
   $('#lines').innerHTML=newLines.length?newLines.map(l=>{
     return `<div class="line" data-l="${esc(l.id)}"><div class="lh">
-      <div><div class="nm">${esc(l.name)}<em class="pend">Sin enviar</em></div><div class="sub">${money(l.price)} c/u - ${money(l.price*qty(l))}</div></div>
+      <div><div class="nm">${esc(l.name)}${l.custom?'<em style="color:var(--gold)">Plato diferente</em>':''}<em class="pend">Sin enviar</em></div><div class="sub">${money(l.price)} c/u - ${money(l.price*qty(l))}</div></div>
       <div class="qty"><button data-d aria-label="Quitar uno">-</button><b>${qty(l)}</b><button data-i aria-label="Agregar uno">+</button></div></div>
       <div class="units">${l.notes.map((nt,i)=>`<div class="unit"><span class="k">${i+1}</span><input data-u="${i}" value="${esc(nt)}" placeholder="Nota para este plato (sin cebolla, termino medio...)"></div>`).join('')}</div>
     </div>`}).join(''):'<p class="empty">No hay platos nuevos por enviar. Agrega platos.</p>';
@@ -943,6 +943,52 @@ $('#sheet').onclick=e=>{if(e.target.id==='sheet')closeTable()};
 $('#ptabs').onclick=e=>{const b=e.target.closest('[data-p]');if(b){ptab=b.dataset.p;renderPanel()}};
 $('#cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderPanel()}};
 $('#menu').onclick=e=>{const b=e.target.closest('[data-m]');if(b)addItem(b.dataset.m)};
+$('#customBtn').onclick=()=>{if(cur!=null)customDish()};
+// Plato diferente: el mesero escribe nombre, peso y precio (pescados del día, cosas que no están en la carta)
+function customDish(){
+  const adds=menu.filter(m=>/^adici/i.test(m.name));
+  let extra=[];const picked=new Set();
+  modal(`<h3 class="big">Plato diferente</h3>
+   <p class="muted" style="margin:0">Para pescados del día o platos con precio según el peso.</p>
+   <form id="cdForm">
+   <label class="f">Nombre del plato<input id="cdName" required placeholder="Ej. Pargo rojo frito" autocomplete="off"></label>
+   <div style="display:flex;gap:8px"><label class="f" style="flex:1">Peso (opcional)<input id="cdPeso" placeholder="Ej. 1,2 kg" autocomplete="off"></label>
+   <label class="f" style="flex:1">Precio del plato<input id="cdPrice" type="number" inputmode="numeric" min="0" step="500" required placeholder="0"></label></div>
+   <label class="f">Adiciones</label>
+   ${adds.length?`<div class="seg" id="cdAdds">${adds.map(a=>`<button type="button" data-ad="${esc(a.id)}">${esc(a.name.replace(/^adici[oó]n\s*/i,''))} +${money(a.price)}</button>`).join('')}</div>`:''}
+   <div style="display:flex;gap:6px;margin-top:6px"><input id="cdExName" placeholder="Otra adición" autocomplete="off"><input id="cdExPrice" type="number" inputmode="numeric" min="0" step="500" placeholder="Valor" style="width:100px"><button type="button" class="btn outline-gold" id="cdExAdd" style="flex:none;padding:0 14px">+</button></div>
+   <div id="cdExList" class="sub" style="margin-top:4px"></div>
+   <div style="display:flex;gap:8px"><label class="f" style="width:110px">Cantidad<input id="cdQty" type="number" inputmode="numeric" min="1" value="1"></label>
+   <label class="f" style="flex:1">Nota para cocina<input id="cdNote" placeholder="Ej. bien dorado, sin sal" autocomplete="off"></label></div>
+   <div class="sum" id="cdSum"></div>
+   <p class="err" id="cdErr"></p>
+   <div class="row"><button type="button" class="btn ghost" data-hide>Cancelar</button><button class="btn red">Agregar al pedido</button></div></form>`);
+  const chosen=()=>[...adds.filter(a=>picked.has(a.id)).map(a=>({name:a.name.replace(/^adici[oó]n\s*/i,''),price:+a.price||0})),...extra];
+  const calc=()=>{
+    const base=+$('#cdPrice').value||0,ad=chosen(),q=Math.max(1,+$('#cdQty').value||1);
+    const unit=base+ad.reduce((a,x)=>a+x.price,0);
+    $('#cdSum').innerHTML=`<div><span>Plato</span><span>${money(base)}</span></div>${ad.map(x=>`<div><span>+ ${esc(x.name)}</span><span>${money(x.price)}</span></div>`).join('')}<div class="g"><span>${q>1?q+' x '+money(unit):'Total'}</span><span>${money(unit*q)}</span></div>`;
+    $('#cdExList').innerHTML=extra.map((x,i)=>`${esc(x.name)} +${money(x.price)} <button type="button" class="link" data-rmx="${i}" style="min-height:30px">quitar</button>`).join(' · ');
+    return {unit,q,ad};
+  };
+  const box=$('#cdAdds');
+  if(box)box.onclick=e=>{const b=e.target.closest('[data-ad]');if(!b)return;const id=b.dataset.ad;picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle('on',picked.has(id));calc()};
+  $('#cdExAdd').onclick=()=>{const n=$('#cdExName').value.trim(),p=+$('#cdExPrice').value||0;if(!n){$('#cdExName').focus();return}extra.push({name:n,price:p});$('#cdExName').value='';$('#cdExPrice').value='';calc()};
+  $('#cdExList').onclick=e=>{const i=e.target.dataset.rmx;if(i==null)return;extra.splice(+i,1);calc()};
+  ['cdPrice','cdQty'].forEach(id=>$('#'+id).oninput=calc);
+  calc();
+  setTimeout(()=>$('#cdName').focus(),50);
+  $('#cdForm').onsubmit=e=>{
+    e.preventDefault();
+    const nm=$('#cdName').value.trim(),peso=$('#cdPeso').value.trim(),{unit,q,ad}=calc(),note=$('#cdNote').value.trim();
+    if(!nm){$('#cdErr').textContent='Escribe el nombre del plato.';return}
+    if(!(+$('#cdPrice').value>0)){$('#cdErr').textContent='Escribe el precio del plato.';return}
+    const name=nm+(peso?` (${peso})`:'')+(ad.length?' + '+ad.map(x=>x.name).join(' + '):'');
+    const t=tbl(cur);
+    t.lines.push({id:uid(),mid:null,custom:true,name,price:unit,notes:Array(q).fill(note),sent:false,by:myName()});
+    saveMesa(cur);hideModal();renderPanel();renderTables();toast('+'+q+' '+nm);
+  };
+}
 $('#guests').onchange=e=>{const t=mesas[cur];if(t&&t.lines.length){t.guests=+e.target.value||0;saveMesa(cur)}};
 $('#lines').onclick=e=>{
   const row=e.target.closest('[data-l]');if(!row)return;const t=mesas[cur],l=t&&t.lines.find(x=>x.id===row.dataset.l);if(!l)return;
